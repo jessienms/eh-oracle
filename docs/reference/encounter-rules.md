@@ -80,7 +80,7 @@ PDF에서 텍스트로 뽑으면 아이콘이 아래 문자로 나온다.
 | `\|` | 관찰력 | Observation | `images/Observation.webp` |
 | `}` | 힘 | Strength | `images/Strength.webp` |
 | `{` | 의지 | Will | `images/Will.webp` |
-| `@` | 결산 효과 | Reckoning | – |
+| `@` | 응보 효과 | Reckoning | – |
 | `~` | 조사자 수 | # of investigators | – |
 
 ## 7. 기본판 + <버림받은 지식> 카드 구성

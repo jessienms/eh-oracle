@@ -14,7 +14,8 @@
 새 참고자료를 받으면 `docs/reference/`에 넣고 README 표를 갱신한다.
 
 ## 원칙
-- UI는 한국어. 용어는 한국어판 룰북 표기를 따른다(`glossary.md`).
+- UI·카드 텍스트는 한국어/영어 전환(초기 화면). 엔진·저장 데이터는 항상 영문, 표시할 때만 번역. 용어는 한국어판 룰북 표기(`glossary.md`, `translation-guide.md`).
+- 카드 데이터를 다시 가져오면: import → `node tools/i18n.mjs extract` → 새 문장만 번역 → normalize → build.
 - 카드 데이터는 전 확장(9종) 포함. 게임 시작 시 고른 확장으로 필터링.
 - 미지원(별도 규칙 필요): 황폐화(Devastation), 미스틱 폐허, 드림퀘스트, 프렐류드, 모험, 탐험 더미 2개.
 - 위키(eldritchhorror.fandom.com)는 현재 세션 네트워크에서 차단됨.
@@ -26,7 +27,11 @@
 - `js/app.js` — UI: 시작(이어하기/새 게임) → 설정(확장·고대의 존재·사이드 보드) → 게임(더미 버튼 → 장소 선택 → 뽑기 → 성공/실패·선택지 → 기록)
 - `data/encounters.js` — 생성된 카드 데이터(영문). 직접 수정 금지
 - `tools/import-reference-data.mjs` — 참조 앱의 `js/deckdata_*.js` → `data/encounters.js` 변환. 확장·고대의 존재·사이드 보드 메타데이터도 여기서 정의
-- 테스트: `npm test` (모든 카드의 모든 분기 순회 포함)
+- `js/i18n.js` — 언어 설정(ko/en, `eh-oracle:lang`에 따로 저장), UI 문구, 한국어 이름(고대의 존재·장소·더미)
+- `data/encounters.ko.js` — 카드 텍스트 번역 (영문 원문 → 한국어, 비공식). 생성물, 직접 수정 금지
+- `data/i18n/source.en.json` + `data/i18n/ko/*.json` — 번역 원본/결과. `tools/i18n.mjs`(extract/check/build), `tools/i18n-normalize.mjs`(용어 통일·조사 교정)
+- 번역 문체·용어: `docs/reference/translation-guide.md`
+- 테스트: `npm test` (모든 카드의 모든 분기 순회, 번역 누락·토큰 검사 포함)
 
 데이터 노드 형식: `{ text: string[], choices?: [{ label, next: Node|null }] }`, 기술 아이콘은 `{Lore}` `{Influence}` `{Observation}` `{Strength}` `{Will}` 토큰.
 더미 종류: `spaces`(카드에 칸별 문단: general, america, europe, asia, research:<AO>) / `complex`(otherWorld, expedition, special:<AO>:<deck>).

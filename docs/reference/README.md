@@ -7,6 +7,7 @@
 | [encounter-rules.md](encounter-rules.md) | 조우 규칙 요약 (조우 종류→더미, 복잡한 조우, 텍스트 표기, 카드 구성) | 기능·흐름 설계 시 |
 | [glossary.md](glossary.md) | 한국어판 ↔ 영문 ↔ 데이터 키 용어집 | UI 문구, 데이터 매핑 |
 | [reference-app-analysis.md](reference-app-analysis.md) | 참조 앱(bobmazanec/eldritch-horror-encounter-helper) 구조·데이터 형식·범위 | 구현 설계 |
+| [translation-guide.md](translation-guide.md) | 카드 텍스트 한국어 번역 문체·용어 (룰북 근거 + 통일 표기) | 번역 추가·수정 |
 | [wiki-sources.md](wiki-sources.md) | 위키 카드 데이터 페이지 목록·구조 | 카드 데이터 수집 |
 | `rulebooks/*.pdf` | 한국어판 원본 PDF | 원문 확인 |
 | `rulebooks/text/*.txt` | PDF 추출 텍스트 (`grep`용, 레이아웃 깨짐 있음) | 규칙 빠른 검색 |

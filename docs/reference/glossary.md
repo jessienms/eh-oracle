@@ -109,7 +109,7 @@
 | 대표 조사자 | Lead Investigator |
 | 신화적 괴물 | Epic Monster |
 | 소문 | Rumor |
-| 결산 | Reckoning |
+| 응보 | Reckoning |
 
 ## 확장 (앱 설정 화면 표기)
 

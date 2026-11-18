@@ -99,3 +99,21 @@
 아자토스 Azathoth ✔, 크툴루 Cthulhu ✔, 슈브-니구라스 Shub-Niggurath ✔, 요그-소토스 Yog-Sothoth, 이그 Yig ✔, 옛것 Elder Things ✔, 이타콰 Ithaqua, 시지지 Syzygy, 아보스 Abhoth, 네프렌-카 Nephren-Ka, 하스투르 Hastur, 아틀락-나차 Atlach-Nacha, 히프노스 Hypnos, 슈드-뮤엘 Shudde M'ell, 앤티딜루비움 Antediluvium, 니알라토텝 Nyarlathotep.
 아컴, 부에노스아이레스, 샌프란시스코, 이스탄불, 런던, 로마, 상하이, 시드니, 도쿄, 아마존, 피라미드, 아프리카 심장부, 히말라야 산맥, 퉁구스카, 남극 ✔ / 셀리노의 위대한 전당 ✔, 이스의 위대한 종족 ✔(Great Race of Yith), 르뤼에 R'lyeh, 카르코사 Carcosa, 렝 고원 Plateau of Leng, 유고스 Yuggoth, 카다스 Kadath, 드림랜드 Dreamlands, 미스카토닉 대학교 Miskatonic University.
 인물 이름은 음역(예: Professor Armitage → 아미티지 교수, Silas Marsh → 사일러스 마쉬 ✔).
+
+## 4. 번역 후 통일한 표기 (tools/i18n-normalize.mjs)
+
+9개 조각을 나눠 번역한 뒤 서로 다른 표기를 하나로 맞췄다. 새 번역도 이 표기를 따른다.
+
+| English | 한국어 | |
+|---|---|---|
+| Plumb the Void / Healing Words | 공허 파헤치기 / 치유의 언령 | ✔ 룰시트 |
+| King in Yellow | 황색의 왕 | ✔ 룰북 |
+| impair (skill) | (기술을) 약화시킵니다 | |
+| Relic | 성물 | |
+| Blight / Haunted / Despair / Pursuit / Hypothermia / Hunger / Funding / Wanted / Promise of Power | 마름병 / 귀신 들림 / 절망 / 추격 / 저체온증 / 굶주림 / 자금 지원 / 수배 / 힘의 약속 | |
+| Character Unique Asset / Old Journal / Provisions / Resource | 인물 고유 자산 / 낡은 일지 / 보급품 / 자원 토큰 | |
+| Deep One / Proto-Shoggoth / Yithian / Nightgaunt / Mi-go | 심해인 / 원시 쇼고스 / 이스인 / 나이트건트 / 미-고 | |
+| Elixir / Silver Key / Eltdown Shards / Dhol Chants / Shining Trapezohedron | 영약 / 은 열쇠 / 엘트다운 도편 / 돌 찬가 / 빛나는 트라페조헤드론 | |
+| Silver Twilight Lodge / Order of the Death's Head / Dark Pharaoh / Lurker at the Threshold / Unspeakable One | 은빛 황혼 결사단 / 죽음의 머리 기사단 / 어둠의 파라오 / 문턱에 숨어 있는 자 / 형언할 수 없는 자 | |
+
+기술 토큰 뒤 조사는 화면 표기(지식·영향력·관찰력·힘 = 받침 있음, 의지 = 받침 없음)에 맞춘다: `{Lore}을`, `{Will}를`. normalize 스크립트가 자동 교정한다.
