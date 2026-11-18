@@ -15,16 +15,21 @@
 
 ## 원칙
 - UI는 한국어. 용어는 한국어판 룰북 표기를 따른다(`glossary.md`).
-- 1차 대상: 기본판 + <버림받은 지식>.
+- 카드 데이터는 전 확장(9종) 포함. 게임 시작 시 고른 확장으로 필터링.
+- 미지원(별도 규칙 필요): 황폐화(Devastation), 미스틱 폐허, 드림퀘스트, 프렐류드, 모험, 탐험 더미 2개.
 - 위키(eldritchhorror.fandom.com)는 현재 세션 네트워크에서 차단됨.
 
 ## 구조 (빌드 없음 — `index.html`을 브라우저로 바로 연다)
 - `index.html` — 화면 뼈대
-- `js/engine.js` — 카드 더미(`Deck`)·단계별 조우(`Encounter`)·게임 상태(`Game`). DOM 비의존, Node 테스트 대상
-- `js/app.js` — UI: 더미 버튼 → (장소 선택) → 뽑기 → 성공/실패·선택지 버튼 → 기록
+- `js/engine.js` — 카드 더미(`Deck`)·단계별 조우(`Encounter`)·게임 상태(`Game`, `toJSON`/`fromJSON`). DOM 비의존, Node 테스트 대상
+- `js/storage.js` — localStorage 저장(`eh-oracle:save`). 상태 변경마다 자동 저장
+- `js/app.js` — UI: 시작(이어하기/새 게임) → 설정(확장·고대의 존재·사이드 보드) → 게임(더미 버튼 → 장소 선택 → 뽑기 → 성공/실패·선택지 → 기록)
 - `data/encounters.js` — 생성된 카드 데이터(영문). 직접 수정 금지
-- `tools/import-reference-data.mjs` — 참조 앱의 `js/deckdata_*.js` → `data/encounters.js` 변환 (기본판 + 버림받은 지식만)
+- `tools/import-reference-data.mjs` — 참조 앱의 `js/deckdata_*.js` → `data/encounters.js` 변환. 확장·고대의 존재·사이드 보드 메타데이터도 여기서 정의
 - 테스트: `npm test` (모든 카드의 모든 분기 순회 포함)
 
 데이터 노드 형식: `{ text: string[], choices?: [{ label, next: Node|null }] }`, 기술 아이콘은 `{Lore}` `{Influence}` `{Observation}` `{Strength}` `{Will}` 토큰.
 더미 종류: `spaces`(카드에 칸별 문단: general, america, europe, asia, research:<AO>) / `complex`(otherWorld, expedition, special:<AO>:<deck>).
+더미 조건: `ancientOne`(그 고대의 존재일 때만), `board`(사이드 보드 선택 시만). 카드마다 `set`(확장), `uid`(저장용 고유 ID).
+저장 형식: `{version, config, decks:{key:{draw:[uid],discard:[uid]}}, current, history}` — 조우는 카드 uid + 선택 경로(`path`)로 저장해 복원 시 재생.
+저장 형식을 바꾸면 `SAVE_VERSION`을 올린다.

@@ -110,3 +110,19 @@
 | 신화적 괴물 | Epic Monster |
 | 소문 | Rumor |
 | 결산 | Reckoning |
+
+## 확장 (앱 설정 화면 표기)
+
+| 한국어 | English | |
+|---|---|---|
+| 기본판 | Eldritch Horror | ✔ |
+| 버림받은 지식 | Forsaken Lore | ✔ |
+| 광기의 산맥 | Mountains of Madness | ? |
+| 낯선 잔해 | Strange Remnants | ? |
+| 피라미드 아래에서 | Under the Pyramids | ? |
+| 카르코사의 징조 | Signs of Carcosa | ? |
+| 드림랜드 | The Dreamlands | ? |
+| 폐허가 된 도시 | Cities in Ruin | ? |
+| 니알라토텝의 가면 | Masks of Nyarlathotep | ? |
+
+"?" 표기는 `tools/import-reference-data.mjs`의 `EXPANSIONS[].ko`에 임시로 넣은 이름. 한국어판 정식 제목 확인 후 수정.

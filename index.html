@@ -7,6 +7,7 @@
   <style>
     body { font-family: sans-serif; max-width: 860px; margin: 0 auto; padding: 12px; }
     button { margin: 2px; }
+    fieldset { margin: 8px 0; }
     .deck { margin: 4px 0; }
     #encounter { border: 1px solid #888; padding: 8px; margin: 12px 0; }
     .choice-made { font-weight: bold; color: #555; }
@@ -18,29 +19,56 @@
 <body>
   <h1>EH 조우 오라클</h1>
 
-  <section id="setup">
-    <label>고대의 존재:
-      <select id="ancient-one"><option value="">(선택 안 함)</option></select>
-    </label>
-    <button type="button" id="reset-decks">모든 더미 다시 섞기</button>
-    <p class="muted">조사 조우·특수 조우는 고대의 존재를 선택해야 나타납니다.</p>
+  <!-- 1. 시작 화면 -->
+  <section id="start-screen" hidden>
+    <div id="saved-game" hidden>
+      <p id="saved-summary"></p>
+      <button type="button" id="continue-game">이어하기</button>
+    </div>
+    <button type="button" id="new-game">새 게임</button>
   </section>
 
-  <section>
+  <!-- 2. 게임 설정: 확장 → 고대의 존재 → 사이드 보드 -->
+  <section id="setup-screen" hidden>
+    <h2>새 게임</h2>
+    <fieldset>
+      <legend>확장</legend>
+      <div id="expansion-choices"></div>
+    </fieldset>
+    <fieldset>
+      <legend>고대의 존재</legend>
+      <select id="ancient-one-choices"><option value="">(선택)</option></select>
+      <button type="button" id="random-ancient-one">무작위</button>
+    </fieldset>
+    <fieldset id="board-fieldset">
+      <legend>사이드 보드</legend>
+      <div id="board-choices"></div>
+      <p class="muted" id="no-boards">선택한 확장에 사이드 보드가 없습니다.</p>
+    </fieldset>
+    <button type="button" id="start-game" disabled>게임 시작</button>
+    <button type="button" id="cancel-setup">취소</button>
+  </section>
+
+  <!-- 3. 게임 화면 -->
+  <section id="game-screen" hidden>
+    <p id="game-summary"></p>
+    <button type="button" id="go-home">처음 화면</button>
+    <button type="button" id="reset-decks">모든 더미 다시 섞기</button>
+    <span class="muted" id="save-status"></span>
+
     <h2>조우 카드 더미</h2>
     <div id="decks"></div>
     <div id="space-picker" hidden></div>
-  </section>
 
-  <section id="encounter" hidden></section>
+    <section id="encounter" hidden></section>
 
-  <section>
     <h2>기록</h2>
     <ol id="history" reversed></ol>
   </section>
 
   <script src="data/encounters.js"></script>
   <script src="js/engine.js"></script>
+  <script src="js/storage.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

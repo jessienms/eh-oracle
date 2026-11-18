@@ -7,6 +7,9 @@
 //
 // 출력 노드 형식:  Node = { text: string[], choices?: { label: string, next: Node | null }[] }
 // 기술 아이콘은 {Lore} {Influence} {Observation} {Strength} {Will} 토큰으로 바꾼다.
+// 모든 카드에 set(확장)과 uid(저장/복원용 고유 ID)가 붙는다.
+//
+// 아직 다루지 않는 더미(별도 규칙 필요): Devastation, Mystic Ruins, Dream-Quest.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -19,14 +22,53 @@ if (!srcDir) {
   process.exit(1);
 }
 
-const EXPANSIONS = ['Eldritch Horror', 'Forsaken Lore'];
-const ANCIENT_ONES = ['Azathoth', 'Cthulhu', 'Shub-Niggurath', 'Yog-Sothoth', 'Yig'];
-const CITY_DECKS = {
-  america: { source: 'America', name: 'America', spaces: ['Arkham', 'Buenos Aires', 'San Francisco'] },
-  europe: { source: 'Europe', name: 'Europe', spaces: ['Istanbul', 'London', 'Rome'] },
-  asia: { source: 'Asia/Australia', name: 'Asia/Australia', spaces: ['Shanghai', 'Sydney', 'Tokyo'] },
-};
+// 출시 순. ko는 한국어판 제목 (glossary.md 참고, 미확인 표기 있음)
+const EXPANSIONS = [
+  { id: 'Eldritch Horror', ko: '기본판', core: true },
+  { id: 'Forsaken Lore', ko: '버림받은 지식' },
+  { id: 'Mountains of Madness', ko: '광기의 산맥' },
+  { id: 'Strange Remnants', ko: '낯선 잔해' },
+  { id: 'Under the Pyramids', ko: '피라미드 아래에서' },
+  { id: 'Signs of Carcosa', ko: '카르코사의 징조' },
+  { id: 'The Dreamlands', ko: '드림랜드' },
+  { id: 'Cities in Ruin', ko: '폐허가 된 도시' },
+  { id: 'Masks of Nyarlathotep', ko: '니알라토텝의 가면' },
+];
+const ANCIENT_ONES = [
+  { id: 'Azathoth', set: 'Eldritch Horror' },
+  { id: 'Cthulhu', set: 'Eldritch Horror' },
+  { id: 'Shub-Niggurath', set: 'Eldritch Horror' },
+  { id: 'Yog-Sothoth', set: 'Eldritch Horror' },
+  { id: 'Yig', set: 'Forsaken Lore' },
+  { id: 'Elder Things', set: 'Mountains of Madness', board: 'antarctica' },
+  { id: 'Ithaqua', set: 'Mountains of Madness' },
+  { id: 'Syzygy', set: 'Strange Remnants' },
+  { id: 'Abhoth', set: 'Under the Pyramids' },
+  { id: 'Nephren-Ka', set: 'Under the Pyramids', board: 'egypt' },
+  { id: 'Hastur', set: 'Signs of Carcosa' },
+  { id: 'Atlach-Nacha', set: 'The Dreamlands' },
+  { id: 'Hypnos', set: 'The Dreamlands', board: 'dreamlands' },
+  { id: "Shudde M'ell", set: 'Cities in Ruin' },
+  { id: 'Antediluvium', set: 'Masks of Nyarlathotep' },
+  { id: 'Nyarlathotep', set: 'Masks of Nyarlathotep' },
+];
+const BOARDS = [
+  { id: 'antarctica', name: 'Antarctica', ko: '남극 사이드 보드', set: 'Mountains of Madness' },
+  { id: 'egypt', name: 'Egypt', ko: '이집트 사이드 보드', set: 'Under the Pyramids' },
+  { id: 'dreamlands', name: 'Dreamlands', ko: '드림랜드 보드', set: 'The Dreamlands' },
+];
 const SPACE_TYPES = ['City', 'Wilderness', 'Sea'];
+// key → [원본 deckData 키, 표시 이름, 칸 목록, 사이드 보드]
+const LOCATION_DECKS = {
+  america: ['America', 'America', ['Arkham', 'Buenos Aires', 'San Francisco']],
+  europe: ['Europe', 'Europe', ['Istanbul', 'London', 'Rome']],
+  asia: ['Asia/Australia', 'Asia/Australia', ['Shanghai', 'Sydney', 'Tokyo']],
+  outpost: ['Outpost', 'Outpost', ['Frozen Waste', 'Lake Camp', 'Miskatonic Outpost'], 'antarctica'],
+  mountain: ['Mountain', 'Mountain', ['City of the Elder Things', 'Plateau of Leng', 'Snowy Mountains'], 'antarctica'],
+  egypt: ['Egypt', 'Egypt', ['Alexandria', 'The Bent Pyramid', 'Cairo'], 'egypt'],
+  africa: ['Africa', 'Africa', ['The Nile River', 'The Sahara Desert', 'Tel el-Amarna'], 'egypt'],
+  dreamlands: ['Dreamlands', 'Dreamlands', ['Celephaïs', 'Dylath-Leen', 'Ulthar'], 'dreamlands'],
+};
 const WORLD_RENAMES = { 'Changes: City of the Great Race': 'City of the Great Race' };
 
 // ---- load reference data in a sandbox (data files only assign to deckData) ----
@@ -36,46 +78,47 @@ for (const f of fs.readdirSync(srcDir).filter((f) => /^deckdata_.*\.js$/.test(f)
   vm.runInContext(fs.readFileSync(path.join(srcDir, f), 'utf8'), ctx, { filename: f });
 }
 const src = ctx.deckData;
+const knownSets = new Set(EXPANSIONS.map((e) => e.id));
 
 // ---- normalization ----
 function cleanText(s) {
-  return s
+  const out = s
     .replace(/<img src="images\/(Lore|Influence|Observation|Strength|Will)\.webp">/g, '{$1}')
     .replace(/<\/?i>/g, '')
     .trim();
-}
-
-function assertNoHtml(s) {
-  if (/<[^>]+>/.test(s)) throw new Error(`unhandled HTML: ${s}`);
-  return s;
+  if (/<[^>]+>/.test(out)) throw new Error(`unhandled HTML: ${out}`);
+  return out;
 }
 
 function toNode(step) {
   if (step === undefined || step === null) return null;
   if (typeof step === 'string' || Array.isArray(step)) {
-    const text = [step].flat().map(cleanText).map(assertNoHtml).filter(Boolean);
+    const text = [step].flat().map(cleanText).filter(Boolean);
     return text.length ? { text } : null;
   }
-  const node = { text: [step.intro ?? []].flat().map(cleanText).map(assertNoHtml).filter(Boolean) };
+  const node = { text: [step.intro ?? []].flat().map(cleanText).filter(Boolean) };
   if (step.choices && Object.keys(step.choices).length) {
-    node.choices = Object.entries(step.choices).map(([label, next]) => ({
-      label: assertNoHtml(cleanText(label)),
-      next: toNode(next),
-    }));
+    node.choices = Object.entries(step.choices).map(([label, next]) => ({ label: cleanText(label), next: toNode(next) }));
   }
   return node;
 }
 
-const inScope = (card) => EXPANSIONS.includes(card.expansionId);
-const meta = (card) => ({ id: card.cardId, set: card.expansionId });
+function cardMeta(deckKey, card, location = null) {
+  if (!knownSets.has(card.expansionId)) throw new Error(`unknown set ${card.expansionId}`);
+  const uid = [deckKey, card.expansionId, location, card.cardId].filter((x) => x !== null).join('|');
+  return { uid, id: card.cardId, set: card.expansionId, ...(location ? { location } : {}) };
+}
 
-function spacesDeck(name, cards, spaces) {
-  return {
+const decks = {};
+
+function spacesDeck(key, name, cards, spaces, extra = {}) {
+  decks[key] = {
     name,
     type: 'spaces',
     spaces,
-    cards: cards.filter(inScope).map((c) => ({
-      ...meta(c),
+    ...extra,
+    cards: cards.map((c) => ({
+      ...cardMeta(key, c),
       spaces: Object.fromEntries(spaces.map((s) => {
         if (!(s in c)) throw new Error(`${name} card ${c.cardId} has no "${s}"`);
         return [s, toNode(c[s])];
@@ -84,44 +127,54 @@ function spacesDeck(name, cards, spaces) {
   };
 }
 
-function complexDeck(name, cards, extra = {}) {
-  return { name, type: 'complex', ...extra, cards };
+function complexDeck(key, name, cards, extra = {}) {
+  decks[key] = { name, type: 'complex', ...extra, cards };
 }
 
-const decks = {};
-decks.general = spacesDeck('General', src['General Encounter'], SPACE_TYPES);
-for (const [key, d] of Object.entries(CITY_DECKS)) decks[key] = spacesDeck(d.name, src[d.source], d.spaces);
+spacesDeck('general', 'General', src['General Encounter'], SPACE_TYPES);
+for (const [key, [source, name, spaces, board]] of Object.entries(LOCATION_DECKS)) {
+  spacesDeck(key, name, src[source], spaces, board ? { board } : {});
+}
+complexDeck(
+  'otherWorld', 'Other World',
+  Object.entries(src.OtherWorld).flatMap(([world, cards]) => {
+    const location = WORLD_RENAMES[world] ?? world;
+    return cards.map((c) => ({ ...cardMeta('otherWorld', c, location), ...toNode(c) }));
+  }),
+);
+complexDeck(
+  'expedition', 'Expedition',
+  Object.entries(src.Expedition).flatMap(([location, cards]) =>
+    cards.map((c) => ({ ...cardMeta('expedition', c, location), ...toNode(c) }))),
+  { peekTop: true },
+);
+// 남극 사이드 보드의 조사 조우 (칸 이름 쌍으로 나뉨)
+const antarctica = src.Research.Antarctica;
+spacesDeck('research:Antarctica', 'Research - Antarctica', antarctica,
+  Object.keys(antarctica[0]).filter((k) => k !== 'cardId' && k !== 'expansionId'), { board: 'antarctica' });
 
-for (const ao of ANCIENT_ONES) {
-  decks[`research:${ao}`] = { ...spacesDeck(`Research - ${ao}`, src.Research[ao], SPACE_TYPES), ancientOne: ao };
+for (const { id: ao } of ANCIENT_ONES) {
+  if (!src.Research[ao]) throw new Error(`no research deck for ${ao}`);
+  spacesDeck(`research:${ao}`, `Research - ${ao}`, src.Research[ao], SPACE_TYPES, { ancientOne: ao });
   for (const [deckName, cards] of Object.entries(src.Special[ao] ?? {})) {
-    const filtered = cards.filter(inScope);
-    if (!filtered.length) continue;
-    decks[`special:${ao}:${deckName}`] = complexDeck(
-      `Special - ${deckName}`,
-      filtered.map((c) => ({ ...meta(c), ...toNode(c) })),
-      { ancientOne: ao },
-    );
+    const key = `special:${ao}:${deckName}`;
+    complexDeck(key, `Special - ${deckName}`, cards.map((c) => ({ ...cardMeta(key, c), ...toNode(c) })), { ancientOne: ao });
   }
 }
 
-const otherWorld = [];
-for (const [world, cards] of Object.entries(src.OtherWorld)) {
-  for (const c of cards.filter(inScope)) otherWorld.push({ ...meta(c), location: WORLD_RENAMES[world] ?? world, ...toNode(c) });
+// uid 중복 검사
+const uids = new Set();
+for (const d of Object.values(decks)) for (const c of d.cards) {
+  if (uids.has(c.uid)) throw new Error(`duplicate uid ${c.uid}`);
+  uids.add(c.uid);
 }
-decks.otherWorld = complexDeck('Other World', otherWorld);
-
-const expedition = [];
-for (const [location, cards] of Object.entries(src.Expedition)) {
-  for (const c of cards.filter(inScope)) expedition.push({ ...meta(c), location, ...toNode(c) });
-}
-decks.expedition = complexDeck('Expedition', expedition, { peekTop: true });
 
 // ---- write ----
 const out = {
   source: 'Eldritch Horror Wiki via bobmazanec/eldritch-horror-encounter-helper deck data',
   expansions: EXPANSIONS,
   ancientOnes: ANCIENT_ONES,
+  boards: BOARDS,
   decks,
 };
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -133,5 +186,5 @@ fs.writeFileSync(
     '// Card text © Fantasy Flight Games.\n' +
     `window.EH_DATA = ${JSON.stringify(out, null, 1)};\n`,
 );
-for (const [k, d] of Object.entries(decks)) console.log(`${k.padEnd(40)} ${d.cards.length}`);
-console.log(`→ ${path.relative(root, outFile)}`);
+for (const [k, d] of Object.entries(decks)) console.log(`${k.padEnd(48)} ${d.cards.length}`);
+console.log(`${uids.size} cards → ${path.relative(root, outFile)}`);

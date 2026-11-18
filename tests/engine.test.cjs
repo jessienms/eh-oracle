@@ -3,78 +3,99 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { Deck, Game } = require('../js/engine.js');
+const { Deck, Game, requiredBoards } = require('../js/engine.js');
 
 function loadData() {
   const ctx = { window: {} };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../data/encounters.js'), 'utf8'), ctx);
-  return ctx.window.EH_DATA;
+  return JSON.parse(JSON.stringify(ctx.window.EH_DATA)); // 같은 realm 객체로
 }
 const data = loadData();
+const ALL = data.expansions.map((e) => e.id);
+const BASE = { expansions: ['Eldritch Horror', 'Forsaken Lore'], ancientOne: 'Cthulhu' };
+const roundTrip = (game) => Game.fromJSON(data, JSON.parse(JSON.stringify(game)));
 
 test('deck draws every card once before reshuffling', () => {
-  const def = { name: 'T', type: 'complex', cards: [1, 2, 3, 4].map((id) => ({ id, text: [`c${id}`] })) };
-  const deck = new Deck('t', def);
-  const first = [1, 2, 3, 4].map(() => deck.draw().id).sort();
-  assert.deepStrictEqual(first, [1, 2, 3, 4]);
+  const cards = [1, 2, 3, 4].map((id) => ({ uid: `t|${id}`, id, text: [`c${id}`] }));
+  const deck = new Deck('t', { name: 'T', type: 'complex', cards }, cards);
+  assert.deepStrictEqual([1, 2, 3, 4].map(() => deck.draw().id).sort(), [1, 2, 3, 4]);
   assert.strictEqual(deck.drawPile.length, 0);
   assert.ok(deck.draw());
   assert.strictEqual(deck.drawPile.length, 3);
 });
 
+test('base + Forsaken Lore card counts match the rulebooks', () => {
+  const game = new Game(data, BASE);
+  const n = (k) => game.decks[k]?.size;
+  assert.strictEqual(n('general'), 16);
+  for (const k of ['america', 'europe', 'asia']) assert.strictEqual(n(k), 16);
+  assert.strictEqual(n('otherWorld'), 30);
+  assert.strictEqual(n('expedition'), 24);
+  assert.strictEqual(n('research:Cthulhu'), 24);
+});
+
+test('core only: expansion cards are excluded', () => {
+  const game = new Game(data, { expansions: [], ancientOne: 'Azathoth' });
+  assert.strictEqual(game.decks.general.size, 12);
+  assert.strictEqual(game.decks.otherWorld.size, 24);
+  assert.strictEqual(game.decks.expedition.size, 18);
+  assert.strictEqual(game.decks['research:Azathoth'].size, 8);
+  for (const d of game.availableDecks()) for (const c of d.cards) assert.strictEqual(c.set, 'Eldritch Horror');
+});
+
+test('config validation: Ancient One and boards need their expansion', () => {
+  assert.throws(() => new Game(data, { expansions: [], ancientOne: 'Yig' }), /requires/);
+  assert.throws(() => new Game(data, { expansions: [], ancientOne: 'Cthulhu', boards: ['antarctica'] }), /requires/);
+  assert.throws(() => new Game(data, { expansions: [], ancientOne: 'Nobody' }), /unknown/);
+  assert.deepStrictEqual(requiredBoards(data, 'Elder Things'), ['antarctica']);
+  assert.deepStrictEqual(requiredBoards(data, 'Cthulhu'), []);
+});
+
+test('research/special decks follow the Ancient One; side-board decks follow boards', () => {
+  const g1 = new Game(data, { expansions: ALL, ancientOne: 'Yog-Sothoth' });
+  const keys = Object.keys(g1.decks);
+  assert.ok(keys.includes('research:Yog-Sothoth'));
+  assert.ok(!keys.some((k) => k.includes('Cthulhu')));
+  assert.ok(!keys.includes('outpost'));
+  const g2 = new Game(data, { expansions: ALL, ancientOne: 'Elder Things', boards: ['antarctica'] });
+  for (const k of ['outpost', 'mountain', 'research:Antarctica']) assert.ok(g2.decks[k], k);
+  assert.ok(!g2.decks.egypt);
+});
+
 test('peek shows the card that will be drawn next', () => {
-  const game = new Game(data);
-  const exp = game.decks.expedition;
-  const top = exp.peek();
+  const game = new Game(data, BASE);
+  const top = game.decks.expedition.peek();
   const enc = game.start('expedition');
   assert.strictEqual(enc.card, top);
   assert.match(enc.title, new RegExp(top.location));
 });
 
-test('research/special decks follow the Ancient One', () => {
-  const game = new Game(data);
-  assert.ok(!Object.keys(game.decks).some((k) => k.startsWith('research:')));
-  game.setAncientOne('Yog-Sothoth');
-  const keys = Object.keys(game.decks);
-  assert.ok(keys.includes('research:Yog-Sothoth'));
-  assert.strictEqual(keys.filter((k) => k.startsWith('special:Yog-Sothoth')).length, 2);
-  game.setAncientOne('Azathoth');
-  assert.ok(!Object.keys(game.decks).some((k) => k.includes('Yog-Sothoth')));
-});
-
-test('spaces decks require a space and show only that space', () => {
-  const game = new Game(data);
+test('spaces decks require a valid space and show only that space', () => {
+  const game = new Game(data, BASE);
   assert.throws(() => game.start('america'));
   assert.throws(() => game.start('america', 'London'));
   const enc = game.start('america', 'Arkham');
   const shown = enc.transcript.map((t) => t.text);
-  assert.deepStrictEqual(shown.slice(0, enc.card.spaces.Arkham.text.length), [...enc.card.spaces.Arkham.text]);
-  for (const other of ['Buenos Aires', 'San Francisco']) {
-    for (const t of enc.card.spaces[other].text) assert.ok(!shown.includes(t));
-  }
+  assert.deepStrictEqual(shown.slice(0, enc.card.spaces.Arkham.text.length), enc.card.spaces.Arkham.text);
+  for (const other of ['Buenos Aires', 'San Francisco']) for (const t of enc.card.spaces[other].text) assert.ok(!shown.includes(t));
 });
 
 test('step-by-step: choosing Pass reveals only the pass branch', () => {
-  const game = new Game(data);
-  game.setAncientOne('Cthulhu');
-  // find a card whose City node has Pass/Fail
+  const game = new Game(data, BASE);
   const deck = game.decks['research:Cthulhu'];
   while (!deck.peek().spaces.City.choices?.some((c) => c.label === 'Pass')) deck.draw();
   const card = deck.peek();
   const enc = game.start('research:Cthulhu', 'City');
   const passIdx = enc.choices.findIndex((c) => c.label === 'Pass');
-  const failNode = enc.choices.find((c) => c.label === 'Fail')?.next;
-  assert.ok(passIdx >= 0 && !enc.finished);
+  const failNode = enc.choices.find((c) => c.label === 'Fail').next;
   game.choose(passIdx);
   assert.ok(enc.transcript.some((t) => t.type === 'choice' && t.label === 'Pass'));
   const passTexts = card.spaces.City.choices[passIdx].next?.text ?? [];
-  for (const t of failNode?.text ?? []) {
-    if (!passTexts.includes(t)) assert.ok(!enc.transcript.some((e) => e.text === t), 'fail text leaked');
-  }
+  for (const t of failNode?.text ?? []) if (!passTexts.includes(t)) assert.ok(!enc.transcript.some((e) => e.text === t), 'fail text leaked');
 });
 
-test('starting a second encounter while one is in progress is rejected; close aborts it', () => {
-  const game = new Game(data);
+test('a second encounter while one is in progress is rejected; close aborts it', () => {
+  const game = new Game(data, BASE);
   let enc;
   do { game.close(); enc = game.start('otherWorld'); } while (enc.finished);
   assert.throws(() => game.start('otherWorld'));
@@ -82,37 +103,80 @@ test('starting a second encounter while one is in progress is rejected; close ab
   assert.strictEqual(game.history[0].aborted, true);
 });
 
-test('every card in every deck can be played to the end along every path', () => {
+test('save/restore keeps config, deck order, history and the encounter in progress', () => {
+  const game = new Game(data, { expansions: ALL, ancientOne: 'Hypnos', boards: ['dreamlands'] });
+  // 몇 번 진행
+  for (let i = 0; i < 5; i++) {
+    const enc = game.start('general', 'Sea');
+    while (!enc.finished) game.choose(0);
+    game.close();
+  }
+  let enc;
+  do { game.close(); enc = game.start('otherWorld'); } while (enc.finished);
+  const restored = roundTrip(game);
+
+  assert.deepStrictEqual(restored.config, game.config);
+  for (const [k, d] of Object.entries(game.decks)) {
+    assert.deepStrictEqual(restored.decks[k].drawPile.map((c) => c.uid), d.drawPile.map((c) => c.uid), k);
+    assert.deepStrictEqual(restored.decks[k].discardPile.map((c) => c.uid), d.discardPile.map((c) => c.uid), k);
+  }
+  assert.deepStrictEqual(restored.history.map((h) => h.transcript), game.history.map((h) => h.transcript));
+  assert.ok(restored.current && !restored.current.finished);
+  assert.deepStrictEqual(restored.current.transcript, game.current.transcript);
+  assert.deepStrictEqual(restored.current.choices.map((c) => c.label), game.current.choices.map((c) => c.label));
+
+  // 복원 후 계속 진행 가능, 같은 카드 순서로 뽑힘
+  while (!restored.current.finished) restored.choose(0);
+  restored.close();
+  game.close();
+  assert.strictEqual(restored.start('general', 'City').card.uid, game.start('general', 'City').card.uid);
+});
+
+test('restore tolerates data changes: unknown cards dropped, new cards added', () => {
+  const game = new Game(data, BASE);
+  game.start('general', 'City');
+  game.close();
+  const saved = JSON.parse(JSON.stringify(game));
+  saved.decks.general.draw = ['bogus|uid', ...saved.decks.general.draw.slice(1)]; // 한 장 사라지고 가짜 하나
+  saved.history.push({ deckKey: 'nope', uid: 'x', space: null, path: [] });
+  const restored = Game.fromJSON(data, saved);
+  const uids = [...restored.decks.general.drawPile, ...restored.decks.general.discardPile].map((c) => c.uid);
+  assert.strictEqual(uids.length, 16);
+  assert.strictEqual(new Set(uids).size, 16);
+  assert.strictEqual(restored.history.length, 1);
+  assert.throws(() => Game.fromJSON(data, { ...saved, version: 999 }));
+});
+
+test('every card has a unique uid and every path can be played to the end', () => {
+  const uids = new Set();
   let paths = 0;
   function walk(node, depth = 0) {
     assert.ok(depth < 20, 'too deep');
     if (!node || !node.choices) { paths++; return; }
-    for (const c of node.choices) {
-      assert.ok(c.label.length > 0);
-      walk(c.next, depth + 1);
-    }
+    for (const c of node.choices) { assert.ok(c.label.length > 0); walk(c.next, depth + 1); }
   }
   for (const [key, def] of Object.entries(data.decks)) {
     assert.ok(def.cards.length > 0, key);
     for (const card of def.cards) {
+      assert.ok(!uids.has(card.uid), card.uid);
+      uids.add(card.uid);
       const roots = def.type === 'spaces' ? def.spaces.map((s) => card.spaces[s]) : [card];
       for (const r of roots) { assert.ok(r && r.text.length > 0, `${key} #${card.id} has no intro`); walk(r); }
     }
   }
-  assert.ok(paths > 1000);
+  assert.ok(paths > 3000);
 });
 
-test('random playthrough of all decks via Game API', () => {
-  const game = new Game(data);
+test('random playthrough of every Ancient One with all expansions and boards', () => {
   for (const ao of data.ancientOnes) {
-    game.setAncientOne(ao);
+    const game = new Game(data, { expansions: ALL, ancientOne: ao.id, boards: data.boards.map((b) => b.id) });
     for (const deck of game.availableDecks()) {
       for (let n = 0; n < deck.size + 2; n++) {
-        const enc = game.start(deck.key, deck.def.spaces?.[n % 3] ?? null);
+        const enc = game.start(deck.key, deck.def.spaces?.[n % deck.def.spaces.length] ?? null);
         while (!enc.finished) game.choose(Math.floor(Math.random() * enc.choices.length));
         game.close();
       }
     }
+    roundTrip(game);
   }
-  assert.ok(game.history.length > 300);
 });
