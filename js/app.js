@@ -11,6 +11,7 @@
   let game = null;
   let pendingDeck = null; // 칸 선택 중인 더미
   let showPast = false; // 팝업에서 지난 단계 펼침 여부
+  let showOriginal = false; // 팝업에서 카드 원문(영문) 보기 — 번역 확인용, 새 카드마다 꺼짐
   const $ = (id) => document.getElementById(id);
 
   function el(tag, props = {}, children = []) {
@@ -43,7 +44,7 @@
     for (const s of SCREENS) $(s).hidden = s !== id;
   }
 
-  function openOverlay(id) { $(id).hidden = false; $(id).querySelector('button')?.focus(); }
+  function openOverlay(id) { $(id).hidden = false; $(id).querySelector('button:not(.original-toggle)')?.focus(); }
   function closeOverlay(id) { $(id).hidden = true; }
 
   // 화면 안 확인/알림 상자 (artifact 등 일부 환경은 confirm()/alert()를 막는다)
@@ -262,6 +263,7 @@
   function startEncounter(deckKey, space = null) {
     pendingDeck = null;
     showPast = false;
+    showOriginal = false;
     game.start(deckKey, space);
     update();
   }
@@ -279,7 +281,7 @@
 
   function renderText(en, className = 'card-text') {
     const p = el('p', { className });
-    I.card(en).split(/(\{(?:Lore|Influence|Observation|Strength|Will)\})/).forEach((part) => {
+    (showOriginal ? en : I.card(en)).split(/(\{(?:Lore|Influence|Observation|Strength|Will)\})/).forEach((part) => {
       const m = part.match(/^\{(\w+)\}$/);
       if (m) p.append(skillBadge(m[1]));
       else if (part) p.append(part);
@@ -301,18 +303,29 @@
     return segs;
   }
 
-  function cardHead(kind, title, loc) {
+  function cardHead(kind, title, loc, { originalToggle = false } = {}) {
+    // 원문 토글: 한국어로 볼 때만. 누르면 카드 텍스트·선택지를 영문 원문으로 바꿔 번역을 확인한다
+    const toggle = originalToggle && I.lang !== 'en'
+      ? el('button', {
+        type: 'button', className: 'original-toggle', textContent: t('card.original'), title: t('card.originalHint'),
+        onclick: () => { showOriginal = !showOriginal; renderEncounter(); },
+      })
+      : null;
+    toggle?.setAttribute('aria-pressed', String(showOriginal));
     return el('header', { className: 'card-head' }, [
-      el('div', { className: 'kind', textContent: kind }),
-      el('h2', { id: 'encounter-title', textContent: title }),
-      loc ? el('div', { className: 'loc', textContent: loc }) : null,
+      el('div', { className: 'card-title' }, [
+        el('div', { className: 'kind', textContent: kind }),
+        el('h2', { id: 'encounter-title', textContent: title }),
+        loc ? el('div', { className: 'loc', textContent: loc }) : null,
+      ]),
+      toggle,
     ]);
   }
 
   function renderEncounter() {
     const box = $('encounter');
     const enc = game?.current;
-    if (!enc && !pendingDeck) { closeOverlay('encounter-overlay'); return; }
+    if (!enc && !pendingDeck) { showOriginal = false; closeOverlay('encounter-overlay'); return; }
 
     if (!enc) {
       // 칸 선택 단계
@@ -386,7 +399,7 @@
 
     const loc = enc.space ?? enc.card.location ?? null;
     box.replaceChildren(
-      cardHead(`${info.kind} · #${enc.card.id}`, I.name(enc.deckName.replace(/^(Research|Special) - /, '')), placeLine(loc)),
+      cardHead(`${info.kind} · #${enc.card.id}`, I.name(enc.deckName.replace(/^(Research|Special) - /, '')), placeLine(loc), { originalToggle: true }),
       el('div', { className: 'card-body' }, body),
       el('footer', { className: 'card-foot' }, foot),
     );

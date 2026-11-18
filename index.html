@@ -169,7 +169,15 @@
       animation: deal .22s ease-out;
     }
     @keyframes deal { from { transform: translateY(14px) scale(.98); opacity: .4; } }
-    .card-head { padding: 18px 22px 8px; border-bottom: 1px solid #cfc5ab; }
+    .card-head { padding: 18px 22px 8px; border-bottom: 1px solid #cfc5ab; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .card-title { min-width: 0; }
+    .original-toggle {
+      flex: none; margin-top: -2px; border: 1px solid #a99c79; background: transparent; color: var(--bone-dim);
+      border-radius: 999px; padding: 3px 11px; font: 600 12px var(--f-ui); letter-spacing: .04em;
+    }
+    .original-toggle:hover { border-color: #6a4d1c; color: var(--bone-ink); }
+    .original-toggle[aria-pressed="true"] { background: var(--bone-ink); border-color: var(--bone-ink); color: var(--bone); }
+    .original-toggle:focus-visible { outline: 2px solid #6a4d1c; outline-offset: 2px; }
     .card-head .kind { font-size: 11px; letter-spacing: .14em; color: var(--bone-dim); }
     .card-head h2 { font-family: var(--f-display); font-weight: 400; font-size: 24px; line-height: 1.15; margin: 2px 0 0; }
     .card-head .loc { font-family: var(--f-ui); font-size: 13px; color: var(--bone-dim); }
