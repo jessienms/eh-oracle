@@ -13,10 +13,11 @@ const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const head = html.match(/<head>([\s\S]*?)<\/head>/)[1];
 const body = html.match(/<body>([\s\S]*?)<\/body>/)[1];
 
-// head에서 title, claude 메타, style만 가져온다 (charset/viewport는 Artifact가 넣음)
+// head에서 title, claude 메타, 글꼴 link, style만 가져온다 (charset/viewport는 Artifact가 넣음)
 const headParts = [
   head.match(/<title>[\s\S]*?<\/title>/)[0],
   ...(head.match(/<meta name="claude:[^>]*>/g) ?? []),
+  ...(head.match(/<link [^>]*fonts\.(googleapis|gstatic)\.com[^>]*>/g) ?? []),
   head.match(/<style>[\s\S]*?<\/style>/)[0],
 ];
 

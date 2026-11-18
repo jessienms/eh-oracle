@@ -34,6 +34,12 @@
 저장 형식: `{version, config, decks:{key:{draw:[uid],discard:[uid]}}, current, history}` — 조우는 카드 uid + 선택 경로(`path`)로 저장해 복원 시 재생.
 저장 형식을 바꾸면 `SAVE_VERSION`을 올린다.
 
+## 디자인
+- 한 화면 고정(페이지 스크롤 없음): 초기 화면 / 설정 / 카드 더미 격자(남은 높이를 채움) + 팝업(카드 앞면·기록·확인). 긴 내용은 팝업 안에서만 스크롤.
+- 단일 다크 테마(심해색 바탕, 놋쇠 강조, 뼈색 카드 앞면). 색·글꼴은 `index.html`의 `:root` 토큰.
+- 더미 타일 색 = 분류(지역/사이드 보드/조사/다른 세계/탐험/특수). 폰(≤520px)은 3열 압축 타일.
+- 글꼴: IM Fell English SC(영문 이름), Nanum Myeongjo(한글 제목), IBM Plex Sans KR(UI), Crimson Pro(카드 본문) — Google Fonts.
+
 ## 배포 (claude.ai Artifact)
 - 주소: https://claude.ai/artifact/7HV7ngoik5dH6jNgUta7iK (비공개)
 - `npm run build` → `dist/eh-oracle.html` (index.html + 스크립트 + 데이터를 한 파일로, dist/는 git 제외) → Artifact 도구로 같은 파일 경로를 다시 게시하면 같은 주소가 갱신된다.
