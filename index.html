@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EH 조우 오라클</title>
+  <style>
+    body { font-family: sans-serif; max-width: 860px; margin: 0 auto; padding: 12px; }
+    button { margin: 2px; }
+    .deck { margin: 4px 0; }
+    #encounter { border: 1px solid #888; padding: 8px; margin: 12px 0; }
+    .choice-made { font-weight: bold; color: #555; }
+    .choice-made::before { content: "▶ "; }
+    #history li { margin-bottom: 8px; }
+    .muted { color: #777; }
+  </style>
+</head>
+<body>
+  <h1>EH 조우 오라클</h1>
+
+  <section id="setup">
+    <label>고대의 존재:
+      <select id="ancient-one"><option value="">(선택 안 함)</option></select>
+    </label>
+    <button type="button" id="reset-decks">모든 더미 다시 섞기</button>
+    <p class="muted">조사 조우·특수 조우는 고대의 존재를 선택해야 나타납니다.</p>
+  </section>
+
+  <section>
+    <h2>조우 카드 더미</h2>
+    <div id="decks"></div>
+    <div id="space-picker" hidden></div>
+  </section>
+
+  <section id="encounter" hidden></section>
+
+  <section>
+    <h2>기록</h2>
+    <ol id="history" reversed></ol>
+  </section>
+
+  <script src="data/encounters.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,137 @@
+// 참조 앱(bobmazanec/eldritch-horror-encounter-helper)의 위키 기반 카드 데이터(js/deckdata_*.js)를
+// 이 프로젝트의 형식(data/encounters.js)으로 변환한다. 참조 앱의 코드는 사용하지 않고 데이터만 읽는다.
+//
+// 사용법:
+//   git clone --depth 1 https://github.com/bobmazanec/eldritch-horror-encounter-helper.git /tmp/ehh
+//   node tools/import-reference-data.mjs /tmp/ehh/js
+//
+// 출력 노드 형식:  Node = { text: string[], choices?: { label: string, next: Node | null }[] }
+// 기술 아이콘은 {Lore} {Influence} {Observation} {Strength} {Will} 토큰으로 바꾼다.
+
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+
+const srcDir = process.argv[2];
+if (!srcDir) {
+  console.error('usage: node tools/import-reference-data.mjs <reference-repo>/js');
+  process.exit(1);
+}
+
+const EXPANSIONS = ['Eldritch Horror', 'Forsaken Lore'];
+const ANCIENT_ONES = ['Azathoth', 'Cthulhu', 'Shub-Niggurath', 'Yog-Sothoth', 'Yig'];
+const CITY_DECKS = {
+  america: { source: 'America', name: 'America', spaces: ['Arkham', 'Buenos Aires', 'San Francisco'] },
+  europe: { source: 'Europe', name: 'Europe', spaces: ['Istanbul', 'London', 'Rome'] },
+  asia: { source: 'Asia/Australia', name: 'Asia/Australia', spaces: ['Shanghai', 'Sydney', 'Tokyo'] },
+};
+const SPACE_TYPES = ['City', 'Wilderness', 'Sea'];
+const WORLD_RENAMES = { 'Changes: City of the Great Race': 'City of the Great Race' };
+
+// ---- load reference data in a sandbox (data files only assign to deckData) ----
+const ctx = { deckData: { OtherWorld: {}, Research: {}, Special: {} } };
+vm.createContext(ctx);
+for (const f of fs.readdirSync(srcDir).filter((f) => /^deckdata_.*\.js$/.test(f)).sort()) {
+  vm.runInContext(fs.readFileSync(path.join(srcDir, f), 'utf8'), ctx, { filename: f });
+}
+const src = ctx.deckData;
+
+// ---- normalization ----
+function cleanText(s) {
+  return s
+    .replace(/<img src="images\/(Lore|Influence|Observation|Strength|Will)\.webp">/g, '{$1}')
+    .replace(/<\/?i>/g, '')
+    .trim();
+}
+
+function assertNoHtml(s) {
+  if (/<[^>]+>/.test(s)) throw new Error(`unhandled HTML: ${s}`);
+  return s;
+}
+
+function toNode(step) {
+  if (step === undefined || step === null) return null;
+  if (typeof step === 'string' || Array.isArray(step)) {
+    const text = [step].flat().map(cleanText).map(assertNoHtml).filter(Boolean);
+    return text.length ? { text } : null;
+  }
+  const node = { text: [step.intro ?? []].flat().map(cleanText).map(assertNoHtml).filter(Boolean) };
+  if (step.choices && Object.keys(step.choices).length) {
+    node.choices = Object.entries(step.choices).map(([label, next]) => ({
+      label: assertNoHtml(cleanText(label)),
+      next: toNode(next),
+    }));
+  }
+  return node;
+}
+
+const inScope = (card) => EXPANSIONS.includes(card.expansionId);
+const meta = (card) => ({ id: card.cardId, set: card.expansionId });
+
+function spacesDeck(name, cards, spaces) {
+  return {
+    name,
+    type: 'spaces',
+    spaces,
+    cards: cards.filter(inScope).map((c) => ({
+      ...meta(c),
+      spaces: Object.fromEntries(spaces.map((s) => {
+        if (!(s in c)) throw new Error(`${name} card ${c.cardId} has no "${s}"`);
+        return [s, toNode(c[s])];
+      })),
+    })),
+  };
+}
+
+function complexDeck(name, cards, extra = {}) {
+  return { name, type: 'complex', ...extra, cards };
+}
+
+const decks = {};
+decks.general = spacesDeck('General', src['General Encounter'], SPACE_TYPES);
+for (const [key, d] of Object.entries(CITY_DECKS)) decks[key] = spacesDeck(d.name, src[d.source], d.spaces);
+
+for (const ao of ANCIENT_ONES) {
+  decks[`research:${ao}`] = { ...spacesDeck(`Research - ${ao}`, src.Research[ao], SPACE_TYPES), ancientOne: ao };
+  for (const [deckName, cards] of Object.entries(src.Special[ao] ?? {})) {
+    const filtered = cards.filter(inScope);
+    if (!filtered.length) continue;
+    decks[`special:${ao}:${deckName}`] = complexDeck(
+      `Special - ${deckName}`,
+      filtered.map((c) => ({ ...meta(c), ...toNode(c) })),
+      { ancientOne: ao },
+    );
+  }
+}
+
+const otherWorld = [];
+for (const [world, cards] of Object.entries(src.OtherWorld)) {
+  for (const c of cards.filter(inScope)) otherWorld.push({ ...meta(c), location: WORLD_RENAMES[world] ?? world, ...toNode(c) });
+}
+decks.otherWorld = complexDeck('Other World', otherWorld);
+
+const expedition = [];
+for (const [location, cards] of Object.entries(src.Expedition)) {
+  for (const c of cards.filter(inScope)) expedition.push({ ...meta(c), location, ...toNode(c) });
+}
+decks.expedition = complexDeck('Expedition', expedition, { peekTop: true });
+
+// ---- write ----
+const out = {
+  source: 'Eldritch Horror Wiki via bobmazanec/eldritch-horror-encounter-helper deck data',
+  expansions: EXPANSIONS,
+  ancientOnes: ANCIENT_ONES,
+  decks,
+};
+const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const outFile = path.join(root, 'data', 'encounters.js');
+fs.mkdirSync(path.dirname(outFile), { recursive: true });
+fs.writeFileSync(
+  outFile,
+  '// GENERATED by tools/import-reference-data.mjs — do not edit by hand.\n' +
+    '// Card text © Fantasy Flight Games.\n' +
+    `window.EH_DATA = ${JSON.stringify(out, null, 1)};\n`,
+);
+for (const [k, d] of Object.entries(decks)) console.log(`${k.padEnd(40)} ${d.cards.length}`);
+console.log(`→ ${path.relative(root, outFile)}`);

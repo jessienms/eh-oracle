@@ -1,0 +1,8 @@
+{
+  "name": "eh-oracle",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/*.cjs",
+    "import-data": "node tools/import-reference-data.mjs"
+  }
+}
