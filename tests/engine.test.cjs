@@ -194,3 +194,39 @@ test('Korean translations keep skill tokens and cover every card text', () => {
   const missing = Object.values(source).filter((en) => !(en in ko));
   assert.strictEqual(missing.length, 0, `untranslated: ${missing.length}, e.g. ${missing[0]}`);
 });
+
+test('back undoes the last choice, including after the encounter finished', () => {
+  const game = new Game(data, BASE);
+  let enc;
+  do { game.close(); enc = game.start('otherWorld'); } while (enc.finished);
+  const firstText = enc.transcript.map((x) => x.text);
+  const firstChoices = enc.choices.map((c) => c.label);
+  assert.ok(!enc.canGoBack);
+  while (!enc.finished) game.choose(0);
+  assert.strictEqual(game.history[0], enc);
+  const depth = enc.path.length;
+  game.back();
+  assert.strictEqual(enc.path.length, depth - 1);
+  assert.ok(!enc.finished);
+  assert.notStrictEqual(game.history[0], enc); // 다시 진행 중
+  while (enc.canGoBack) game.back();
+  assert.deepStrictEqual(enc.transcript.map((x) => x.text), firstText);
+  assert.deepStrictEqual(enc.choices.map((c) => c.label), firstChoices);
+  // 되돌린 뒤 다른 선택 가능, 저장/복원도 유지
+  game.choose(enc.choices.length - 1);
+  assert.deepStrictEqual(roundTrip(game).current?.path ?? enc.path, enc.path);
+});
+
+test('cancel puts the card back on top of the deck and leaves no history', () => {
+  const game = new Game(data, BASE);
+  const deck = game.decks.general;
+  const before = { draw: deck.drawPile.map((c) => c.uid), discard: deck.discardPile.map((c) => c.uid) };
+  const enc = game.start('general', 'Sea');
+  if (!enc.finished) game.choose(0);
+  game.cancel();
+  assert.strictEqual(game.current, null);
+  assert.strictEqual(game.history.length, 0);
+  assert.deepStrictEqual(deck.drawPile.map((c) => c.uid), before.draw);
+  assert.deepStrictEqual(deck.discardPile.map((c) => c.uid), before.discard);
+  assert.strictEqual(game.start('general', 'Sea').card, enc.card); // 같은 카드가 다시 나옴
+});

@@ -185,9 +185,13 @@
     .past .card-text { font-size: 15px; }
     .past .made { font: 600 12px var(--f-ui); color: var(--bone-dim); margin: 0 0 6px; }
     .skill {
+      display: inline-flex; align-items: center; gap: .25em;
       font-family: var(--f-ui); font-size: .72em; font-weight: 700; letter-spacing: .02em; white-space: nowrap;
-      border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; vertical-align: .12em; color: #6a4d1c;
+      border: 1px solid currentColor; border-radius: 4px; padding: 0 .4em 0 .3em; vertical-align: .12em; color: #6a4d1c; line-height: 1.5;
     }
+    .skill svg { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+    .options .skill, .trail .skill, .made .skill { font-size: .85em; }
+    .foot-row .back { padding-inline: 4px; color: var(--bone-ink); font-weight: 600; }
     .card-foot { padding: 10px 22px 18px; border-top: 1px solid #cfc5ab; display: flex; flex-direction: column; gap: 8px; }
     .card-foot .prompt { font-size: 12px; color: var(--bone-dim); margin: 0; }
     .verdict { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }

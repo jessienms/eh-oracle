@@ -83,7 +83,8 @@
       this.path = [];
       this.aborted = false;
       this.node = null;
-      this.enter(deck.def.type === 'spaces' ? card.spaces[space] : card);
+      this.root = deck.def.type === 'spaces' ? card.spaces[space] : card;
+      this.enter(this.root);
     }
 
     enter(node) {
@@ -105,6 +106,21 @@
       this.path.push(index);
       this.transcript.push({ type: 'choice', label: choice.label });
       this.enter(choice.next);
+      return this;
+    }
+
+    get canGoBack() {
+      return this.path.length > 0;
+    }
+
+    // 마지막 선택 되돌리기: 처음부터 마지막 선택 직전까지 다시 재생
+    back() {
+      if (!this.canGoBack) throw new Error('nothing to go back to');
+      const path = this.path.slice(0, -1);
+      this.path = [];
+      this.transcript = [];
+      this.enter(this.root);
+      for (const i of path) this.choose(i);
       return this;
     }
 
@@ -182,6 +198,29 @@
     }
 
     // 조우 닫기. 끝나지 않은 조우는 '중단됨'으로 기록 (카드는 이미 버린 더미에 있음)
+    // 선택 되돌리기. 끝난 조우도 되돌릴 수 있다 (기록에서 빼고 다시 진행 중으로)
+    back() {
+      const enc = this.current;
+      if (!enc) throw new Error('no encounter in progress');
+      if (enc.finished && this.history[0] === enc) this.history.shift();
+      enc.back();
+      return enc;
+    }
+
+    // 조우 취소: 뽑은 카드를 더미 맨 위로 되돌려 뽑기 전 상태로. 기록에 남기지 않는다
+    cancel() {
+      const enc = this.current;
+      if (!enc) return;
+      const deck = this.decks[enc.deckKey];
+      const i = deck.discardPile.lastIndexOf(enc.card);
+      if (i !== -1) {
+        deck.discardPile.splice(i, 1);
+        deck.drawPile.unshift(enc.card);
+      }
+      if (this.history[0] === enc) this.history.shift();
+      this.current = null;
+    }
+
     close() {
       if (this.current && !this.current.finished) {
         this.current.aborted = true;

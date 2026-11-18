@@ -268,11 +268,26 @@
 
   // ---------------- 카드 팝업 ----------------
   // 카드 텍스트(영문 원문)를 표시 언어로 바꾸고 {Skill} 토큰을 배지로
+  // 기술 아이콘 (자체 제작 SVG, 24×24 선 아이콘)
+  const SKILL_ICONS = {
+    Lore: '<path d="M3 5c3-1 6-1 9 1v14c-3-2-6-2-9-1z"/><path d="M21 5c-3-1-6-1-9 1v14c3-2 6-2 9-1z"/>',
+    Influence: '<path d="M4 18h16"/><path d="M5 15 3.5 7l4.5 3.5L12 4l4 6.5L20.5 7 19 15z"/>',
+    Observation: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    Strength: '<path d="M7 11V7.5a1.8 1.8 0 0 1 3.6 0V10"/><path d="M10.6 10V6.5a1.8 1.8 0 0 1 3.6 0V10"/><path d="M14.2 10V7.5a1.8 1.8 0 0 1 3.6 0v6A7 7 0 0 1 10.8 20H10a5 5 0 0 1-5-5v-1.5A2.5 2.5 0 0 1 7.5 11h3"/>',
+    Will: '<path d="M12 3c.8 3.6 5.5 5.6 5.5 10.5a5.5 5.5 0 0 1-11 0c0-2.6 1.5-4.4 2.7-5.5.1 1.9.9 3 2 3.2-.3-2.9-.2-5.4.8-8.2z"/>',
+  };
+  function skillBadge(id) {
+    const badge = el('span', { className: 'skill', title: id });
+    badge.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${SKILL_ICONS[id]}</svg>`;
+    badge.append(I.skill(id));
+    return badge;
+  }
+
   function renderText(en, className = 'card-text') {
     const p = el('p', { className });
     I.card(en).split(/(\{(?:Lore|Influence|Observation|Strength|Will)\})/).forEach((part) => {
       const m = part.match(/^\{(\w+)\}$/);
-      if (m) p.append(el('span', { className: 'skill', textContent: I.skill(m[1]), title: m[1] }));
+      if (m) p.append(skillBadge(m[1]));
       else if (part) p.append(part);
     });
     return p;
@@ -321,7 +336,7 @@
         el('footer', { className: 'card-foot' }, [
           el('div', { className: 'foot-row' }, [
             el('span'),
-            el('button', { type: 'button', className: 'btn btn-quiet', textContent: t('card.cancel'), onclick: () => { pendingDeck = null; renderEncounter(); } }),
+            el('button', { type: 'button', className: 'btn btn-quiet', textContent: t('card.cancel'), onclick: cancelEncounter }),
           ]),
         ]),
       );
@@ -354,6 +369,7 @@
     const foot = [];
     if (enc.finished) {
       foot.push(el('button', { type: 'button', className: 'btn-card done', textContent: t('card.done'), onclick: () => { game.close(); update(); } }));
+      foot.push(el('div', { className: 'foot-row' }, [backButton(enc), el('span')]));
     } else {
       const labels = enc.choices.map((c) => c.label);
       const isTest = labels.length === 2 && labels.includes('Pass') && labels.includes('Fail');
@@ -369,11 +385,8 @@
           el('button', { type: 'button', onclick: () => choose(i) }, renderText(choiceText(c.label), '')))));
       }
       foot.push(el('div', { className: 'foot-row' }, [
-        el('span'),
-        el('button', {
-          type: 'button', className: 'btn btn-quiet', textContent: t('card.abort'),
-          onclick: () => askConfirm(t('card.abortAsk'), () => { game.close(); update(); }, t('card.abortYes')),
-        }),
+        backButton(enc),
+        el('button', { type: 'button', className: 'btn btn-quiet', textContent: t('card.cancel'), title: t('card.cancelHint'), onclick: cancelEncounter }),
       ]));
     }
 
@@ -385,6 +398,21 @@
     );
     openOverlay('encounter-overlay');
     box.querySelector('.card-body').scrollTop = 0;
+  }
+
+  function backButton(enc) {
+    return enc.canGoBack
+      ? el('button', { type: 'button', className: 'btn btn-quiet back', textContent: `← ${t('card.back')}`, onclick: () => { game.back(); update(); } })
+      : el('span');
+  }
+
+  // 취소: 뽑은 카드를 더미 맨 위로 되돌리고 팝업을 닫는다. 끝난 조우는 그대로 종료로 처리
+  function cancelEncounter() {
+    if (pendingDeck) { pendingDeck = null; renderEncounter(); return; }
+    if (!game?.current) return;
+    if (game.current.finished) game.close();
+    else game.cancel();
+    update();
   }
 
   function choose(index) {
@@ -420,8 +448,10 @@
     if (e.key !== 'Escape') return;
     if (!$('message-overlay').hidden) closeOverlay('message-overlay');
     else if (!$('history-overlay').hidden) closeOverlay('history-overlay');
-    else if (pendingDeck) { pendingDeck = null; renderEncounter(); }
+    else if (!$('encounter-overlay').hidden) cancelEncounter();
   });
+  // 조우 팝업 바깥을 누르면 취소
+  $('encounter-overlay').addEventListener('click', (e) => { if (e.target === e.currentTarget) cancelEncounter(); });
   for (const id of ['history-overlay', 'message-overlay']) {
     $(id).addEventListener('click', (e) => { if (e.target === e.currentTarget) closeOverlay(id); });
   }
