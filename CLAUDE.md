@@ -33,3 +33,8 @@
 더미 조건: `ancientOne`(그 고대의 존재일 때만), `board`(사이드 보드 선택 시만). 카드마다 `set`(확장), `uid`(저장용 고유 ID).
 저장 형식: `{version, config, decks:{key:{draw:[uid],discard:[uid]}}, current, history}` — 조우는 카드 uid + 선택 경로(`path`)로 저장해 복원 시 재생.
 저장 형식을 바꾸면 `SAVE_VERSION`을 올린다.
+
+## 배포 (claude.ai Artifact)
+- 주소: https://claude.ai/artifact/7HV7ngoik5dH6jNgUta7iK (비공개)
+- `npm run build` → `dist/eh-oracle.html` (index.html + 스크립트 + 데이터를 한 파일로, dist/는 git 제외) → Artifact 도구로 같은 파일 경로를 다시 게시하면 같은 주소가 갱신된다.
+- Artifact 안에서는 `confirm()`/`alert()`가 동작하지 않는다 → 화면 안 확인 상자(`askConfirm`/`showMessage`)만 쓴다.

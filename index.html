@@ -4,20 +4,35 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>EH 조우 오라클</title>
+  <meta name="claude:viewport-fit-sides" content="cover">
   <style>
-    body { font-family: sans-serif; max-width: 860px; margin: 0 auto; padding: 12px; }
-    button { margin: 2px; }
-    fieldset { margin: 8px 0; }
+    /* 최소 스타일: 색 토큰 + 다크 모드 + 폰 폭 여백. 디자인은 이후 단계에서. */
+    :root { --bg: #fbfaf8; --fg: #1d1c1a; --muted: #6b6862; --line: #b9b4ab; --panel: #f1eee9; --accent: #2f5d50; }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) { --bg: #161716; --fg: #e9e6e0; --muted: #a29e96; --line: #4a4843; --panel: #22231f; --accent: #8cc2b0; color-scheme: dark; }
+    }
+    :root[data-theme="dark"] { --bg: #161716; --fg: #e9e6e0; --muted: #a29e96; --line: #4a4843; --panel: #22231f; --accent: #8cc2b0; color-scheme: dark; }
+    body {
+      background: var(--bg); color: var(--fg);
+      font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; line-height: 1.5;
+      max-width: 860px; margin: 0 auto; padding-block: 12px;
+      padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+    }
+    button { margin: 2px; padding: 6px 10px; font: inherit; }
+    button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    fieldset { margin: 8px 0; border: 1px solid var(--line); }
     .deck { margin: 4px 0; }
-    #encounter { border: 1px solid #888; padding: 8px; margin: 12px 0; }
-    .choice-made { font-weight: bold; color: #555; }
+    #encounter, #message-box { border: 1px solid var(--line); background: var(--panel); padding: 8px 12px; margin: 12px 0; }
+    #message-box { border-color: var(--accent); }
+    .choice-made { font-weight: bold; color: var(--accent); }
     .choice-made::before { content: "▶ "; }
     #history li { margin-bottom: 8px; }
-    .muted { color: #777; }
+    .muted { color: var(--muted); }
   </style>
 </head>
 <body>
   <h1>EH 조우 오라클</h1>
+  <div id="message-box" role="alertdialog" hidden></div>
 
   <!-- 1. 시작 화면 -->
   <section id="start-screen" hidden>

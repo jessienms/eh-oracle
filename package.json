@@ -3,6 +3,7 @@
   "private": true,
   "scripts": {
     "test": "node --test tests/*.cjs",
-    "import-data": "node tools/import-reference-data.mjs"
+    "import-data": "node tools/import-reference-data.mjs",
+    "build": "node tools/build-artifact.mjs"
   }
 }

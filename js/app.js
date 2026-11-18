@@ -18,7 +18,28 @@
   }
 
   function showScreen(id) {
+    hideMessage();
     for (const s of SCREENS) $(s).hidden = s !== id;
+  }
+
+  // 화면 안 확인/알림 상자 (artifact 등 일부 환경은 confirm()/alert()를 막는다)
+  function showMessage(text, buttons = [{ label: '확인' }]) {
+    const box = $('message-box');
+    box.hidden = false;
+    box.replaceChildren(
+      el('p', { textContent: text }),
+      ...buttons.map((b) => el('button', { type: 'button', textContent: b.label, onclick: () => { hideMessage(); b.onclick?.(); } })),
+    );
+    box.querySelector('button').focus();
+  }
+
+  function hideMessage() {
+    $('message-box').hidden = true;
+    $('message-box').replaceChildren();
+  }
+
+  function askConfirm(text, onYes) {
+    showMessage(text, [{ label: '예', onclick: onYes }, { label: '아니요' }]);
   }
 
   const expansionName = (id) => {
@@ -50,15 +71,15 @@
     try {
       game = EHEngine.Game.fromJSON(DATA, EHStorage.load());
     } catch (e) {
-      alert(`저장된 게임을 불러올 수 없습니다: ${e.message}`);
+      showMessage(`저장된 게임을 불러올 수 없습니다: ${e.message}`);
       return;
     }
     enterGame();
   };
 
   $('new-game').onclick = () => {
-    if (EHStorage.load() && !confirm('새 게임을 시작하면 저장된 게임이 지워집니다. 계속할까요?')) return;
-    showSetup();
+    if (EHStorage.load()) askConfirm('새 게임을 시작하면 저장된 게임이 지워집니다. 계속할까요?', showSetup);
+    else showSetup();
   };
 
   // ---------------- 설정 화면 ----------------
@@ -145,9 +166,10 @@
   };
 
   $('reset-decks').onclick = () => {
-    if (!confirm('모든 카드 더미를 다시 섞을까요? (기록은 유지됩니다)')) return;
-    game.resetDecks();
-    update();
+    askConfirm('모든 카드 더미를 다시 섞을까요? (기록은 유지됩니다)', () => {
+      game.resetDecks();
+      update();
+    });
   };
 
   function save() {
