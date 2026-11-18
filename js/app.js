@@ -1,21 +1,11 @@
-// UI: 초기 화면(이어하기/새 게임) → 설정(확장·고대의 존재·사이드 보드) → 카드 더미 화면 → 카드 팝업(칸 선택 → 단계별 진행).
-// 한 화면 고정 레이아웃. 상태가 바뀔 때마다 자동 저장한다.
+// UI: 초기 화면(이어하기/새 게임/언어) → 설정(확장·고대의 존재·사이드 보드) → 카드 더미 화면 → 카드 팝업(칸 선택 → 단계별 진행).
+// 한 화면 고정 레이아웃. 상태가 바뀔 때마다 자동 저장한다. 문구·이름·카드 텍스트는 EHI18n으로 표시 언어에 맞춘다.
 (function () {
   'use strict';
 
   const DATA = window.EH_DATA;
-  const SKILLS = { Lore: '지식', Influence: '영향력', Observation: '관찰력', Strength: '힘', Will: '의지' };
-  const LABELS = { Pass: '성공', Fail: '실패' };
-  // 한국어판 표기 (docs/reference/glossary.md)
-  const PLACE_KO = {
-    City: '도시', Wilderness: '황무지', Sea: '바다',
-    Arkham: '아컴', 'Buenos Aires': '부에노스아이레스', 'San Francisco': '샌프란시스코',
-    Istanbul: '이스탄불', London: '런던', Rome: '로마',
-    Shanghai: '상하이', Sydney: '시드니', Tokyo: '도쿄',
-    'The Amazon': '아마존', 'The Pyramids': '피라미드', 'The Heart of Africa': '아프리카 심장부',
-    'The Himalayas': '히말라야 산맥', Tunguska: '퉁구스카', Antarctica: '남극',
-    'Great Hall of Celaeno': '셀리노의 위대한 전당',
-  };
+  const I = window.EHI18n;
+  const t = (key, vars) => I.t(key, vars);
   const SCREENS = ['start-screen', 'setup-screen', 'game-screen'];
 
   let game = null;
@@ -25,13 +15,28 @@
 
   function el(tag, props = {}, children = []) {
     const node = Object.assign(document.createElement(tag), props);
-    node.append(...[children].flat().filter((c) => c !== null && c !== undefined));
+    node.append(...[children].flat().filter((c) => c !== null && c !== undefined && c !== ''));
     return node;
   }
 
-  const placeKo = (name) => PLACE_KO[name] ?? null;
-  const expansionName = (id) => DATA.expansions.find((x) => x.id === id)?.ko ?? id;
-  const boardName = (id) => DATA.boards.find((b) => b.id === id)?.ko ?? id;
+  const ko = () => I.lang === 'ko';
+  const expansionName = (id) => (ko() ? DATA.expansions.find((x) => x.id === id)?.ko ?? id : id);
+  const boardName = (id) => {
+    const b = DATA.boards.find((x) => x.id === id);
+    if (!b) return id;
+    return ko() ? b.ko : `${b.name} side board`;
+  };
+  const boardShort = (id) => {
+    const b = DATA.boards.find((x) => x.id === id);
+    return ko() ? b.ko.replace(/ (사이드 )?보드$/, '') : b.name;
+  };
+
+  // 정적 문구 (data-i18n) 적용
+  function applyStaticText() {
+    for (const node of document.querySelectorAll('[data-i18n]')) node.textContent = t(node.dataset.i18n);
+    for (const node of document.querySelectorAll('[data-i18n-aria]')) node.setAttribute('aria-label', t(node.dataset.i18nAria, { n: '' }).trim());
+    for (const b of document.querySelectorAll('.lang-switch button')) b.setAttribute('aria-checked', String(b.dataset.lang === I.lang));
+  }
 
   function showScreen(id) {
     closeOverlay('message-overlay');
@@ -42,7 +47,7 @@
   function closeOverlay(id) { $(id).hidden = true; }
 
   // 화면 안 확인/알림 상자 (artifact 등 일부 환경은 confirm()/alert()를 막는다)
-  function showMessage(text, buttons = [{ label: '확인', primary: true }]) {
+  function showMessage(text, buttons = [{ label: t('msg.ok'), primary: true }]) {
     $('message-box').replaceChildren(
       el('p', { textContent: text }),
       el('div', { className: 'row' }, buttons.map((b) =>
@@ -54,8 +59,8 @@
     openOverlay('message-overlay');
   }
 
-  function askConfirm(text, onYes, yesLabel = '예') {
-    showMessage(text, [{ label: '아니요' }, { label: yesLabel, primary: true, onclick: onYes }]);
+  function askConfirm(text, onYes, yesLabel = t('msg.yes')) {
+    showMessage(text, [{ label: t('msg.no') }, { label: yesLabel, primary: true, onclick: onYes }]);
   }
 
   function configSummary(config) {
@@ -66,32 +71,38 @@
 
   // ---------------- 초기 화면 ----------------
   function showStart() {
+    applyStaticText();
     const saved = EHStorage.load();
     const ok = !!saved && saved.version === EHEngine.SAVE_VERSION;
     $('saved-game').hidden = !ok;
     $('continue-game').hidden = !ok;
     $('new-game').className = ok ? 'btn' : 'btn btn-primary';
     if (ok) {
-      const when = new Date(saved.savedAt).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' });
-      $('saved-when').textContent = `${saved.config.ancientOne} — 조우 ${saved.history.length}회${saved.current ? ' · 진행 중' : ''}`;
-      $('saved-summary').textContent = `${when} 저장 · ${configSummary(saved.config)}`;
+      const when = new Date(saved.savedAt).toLocaleString(ko() ? 'ko-KR' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' });
+      $('saved-when').textContent = t('start.saved', {
+        ao: I.name(saved.config.ancientOne), n: saved.history.length, current: saved.current ? t('start.savedCurrent') : '',
+      });
+      $('saved-summary').textContent = t('start.savedAt', { when, summary: configSummary(saved.config) });
     }
     showScreen('start-screen');
-    (ok ? $('continue-game') : $('new-game')).focus();
+  }
+
+  for (const b of document.querySelectorAll('.lang-switch button')) {
+    b.onclick = () => { I.setLang(b.dataset.lang); showStart(); b.focus(); };
   }
 
   $('continue-game').onclick = () => {
     try {
       game = EHEngine.Game.fromJSON(DATA, EHStorage.load());
     } catch (e) {
-      showMessage(`저장된 게임을 불러올 수 없습니다 (${e.message}). 새 게임을 시작해 주세요.`);
+      showMessage(t('start.loadFail', { error: e.message }));
       return;
     }
     enterGame();
   };
 
   $('new-game').onclick = () => {
-    if (EHStorage.load()) askConfirm('새 게임을 시작하면 저장된 게임이 지워집니다. 계속할까요?', showSetup, '새 게임');
+    if (EHStorage.load()) askConfirm(t('start.overwrite'), showSetup, t('start.new'));
     else showSetup();
   };
 
@@ -99,15 +110,19 @@
   const checkedValues = (name) => [...document.querySelectorAll(`input[name=${name}]:checked`)].map((i) => i.value);
 
   function chip(name, value, title, subtitle, { checked = false, disabled = false, onchange = null } = {}) {
-    return el('label', { className: 'chip' }, [
+    const label = el('label', { className: 'chip' }, [
       el('input', { type: 'checkbox', name, value, checked, disabled, onchange }),
       el('span', {}, [title, subtitle ? el('small', { textContent: subtitle }) : null]),
     ]);
+    label.querySelector('span').setAttribute('data-required', t('setup.required'));
+    return label;
   }
 
   function showSetup() {
     $('expansion-choices').replaceChildren(
-      ...DATA.expansions.map((e) => chip('expansion', e.id, e.ko, e.id, { checked: true, disabled: !!e.core, onchange: refreshSetup })),
+      ...DATA.expansions.map((e) => chip('expansion', e.id, expansionName(e.id), ko() ? e.id : e.ko, {
+        checked: true, disabled: !!e.core, onchange: refreshSetup,
+      })),
     );
     $('ancient-one-choices').value = '';
     refreshSetup();
@@ -120,10 +135,10 @@
     const select = $('ancient-one-choices');
     const previous = select.value;
     select.replaceChildren(
-      el('option', { value: '', textContent: '고대의 존재를 고르세요' }),
+      el('option', { value: '', textContent: t('setup.aoPlaceholder') }),
       ...DATA.ancientOnes
         .filter((a) => exps.includes(a.set))
-        .map((a) => el('option', { value: a.id, textContent: `${a.id} (${expansionName(a.set)})` })),
+        .map((a) => el('option', { value: a.id, textContent: `${I.name(a.id)} (${expansionName(a.set)})` })),
     );
     select.value = [...select.options].some((o) => o.value === previous) ? previous : '';
 
@@ -131,7 +146,7 @@
     const required = new Set(EHEngine.requiredBoards(DATA, select.value));
     const boards = DATA.boards.filter((b) => exps.includes(b.set));
     $('board-choices').replaceChildren(
-      ...boards.map((b) => chip('board', b.id, b.ko.replace(/ (사이드 )?보드$/, ''), b.name, {
+      ...boards.map((b) => chip('board', b.id, boardShort(b.id), ko() ? b.name : b.ko.replace(/ (사이드 )?보드$/, ''), {
         checked: required.has(b.id) || checked.has(b.id), disabled: required.has(b.id),
       })),
     );
@@ -157,7 +172,8 @@
 
   // ---------------- 카드 더미 화면 ----------------
   function enterGame() {
-    $('game-ao').textContent = game.ancientOne;
+    applyStaticText();
+    $('game-ao').textContent = I.name(game.ancientOne);
     $('game-summary').textContent = configSummary(game.config);
     pendingDeck = null;
     showPast = false;
@@ -172,14 +188,15 @@
     showStart();
   };
   $('reset-decks').onclick = () => {
-    askConfirm('모든 카드 더미를 다시 섞을까요? 기록은 그대로 남습니다.', () => { game.resetDecks(); update(); }, '다시 섞기');
+    askConfirm(t('game.reshuffleAsk'), () => { game.resetDecks(); update(); }, t('game.reshuffle'));
   };
   $('open-history').onclick = () => { renderHistory(); openOverlay('history-overlay'); };
 
   function save() {
     if (!game) return;
     const ok = EHStorage.save(game);
-    $('save-status').textContent = ok ? `저장됨 ${new Date().toLocaleTimeString('ko-KR', { timeStyle: 'short' })}` : '⚠ 저장 안 됨';
+    const time = new Date().toLocaleTimeString(ko() ? 'ko-KR' : 'en-US', { timeStyle: 'short' });
+    $('save-status').textContent = ok ? t('game.saved', { time }) : t('game.saveFailed');
   }
 
   function update() {
@@ -188,42 +205,42 @@
     save();
   }
 
-  // 더미 → 타일 표시 정보 { cat, kind, name, ko }
+  // 더미 → 표시 정보 { cat, kind, en(영문 이름), sub(보조 줄) }
   function deckInfo(deck) {
     const { key, def } = deck;
     const rest = def.name.replace(/^(Research|Special) - /, '');
-    if (key === 'general') return { cat: 'location', kind: '일반 조우', name: 'General', ko: '도시 · 황무지 · 바다' };
-    if (key === 'america') return { cat: 'location', kind: '지역 조우', name: 'America', ko: '아메리카' };
-    if (key === 'europe') return { cat: 'location', kind: '지역 조우', name: 'Europe', ko: '유럽' };
-    if (key === 'asia') return { cat: 'location', kind: '지역 조우', name: 'Asia / Australia', ko: '아시아/호주' };
-    if (key === 'otherWorld') return { cat: 'otherworld', kind: '다른 세계 조우', name: 'Other World', ko: '차원문' };
+    if (key === 'general') return { cat: 'location', kind: t('kind.general'), en: 'General', sub: t('tile.general') };
+    if (['america', 'europe', 'asia'].includes(key)) return { cat: 'location', kind: t('kind.location'), en: def.name };
+    if (key === 'otherWorld') return { cat: 'otherworld', kind: t('kind.otherWorld'), en: 'Other World', sub: t('tile.gate') };
     if (key === 'expedition') {
       const top = deck.peek();
-      return { cat: 'expedition', kind: '탐험 조우', name: top?.location ?? 'Expedition', ko: `다음 장소${top && placeKo(top.location) ? ` · ${placeKo(top.location)}` : ''}` };
+      return { cat: 'expedition', kind: t('kind.expedition'), en: top?.location ?? 'Expedition', sub: t('tile.next') };
     }
     if (key.startsWith('research:')) {
       return def.board
-        ? { cat: 'board', kind: `조사 조우 · ${boardName(def.board)}`, name: rest, ko: '단서 토큰' }
-        : { cat: 'research', kind: '조사 조우', name: rest, ko: '단서 토큰' };
+        ? { cat: 'board', kind: `${t('kind.research')} · ${boardShort(def.board)}`, en: rest, sub: t('tile.clue') }
+        : { cat: 'research', kind: t('kind.research'), en: rest, sub: t('tile.clue') };
     }
-    if (key.startsWith('special:')) return { cat: 'special', kind: '특수 조우', name: rest, ko: '' };
-    if (def.board) return { cat: 'board', kind: boardName(def.board), name: def.name, ko: '지역 조우' };
-    return { cat: 'location', kind: '조우', name: def.name, ko: '' };
+    if (key.startsWith('special:')) return { cat: 'special', kind: t('kind.special'), en: rest };
+    if (def.board) return { cat: 'board', kind: boardName(def.board), en: def.name, sub: t('kind.location') };
+    return { cat: 'location', kind: def.name, en: def.name };
   }
 
   function renderDecks() {
     $('decks').replaceChildren(
       ...game.availableDecks().map((deck) => {
         const info = deckInfo(deck);
+        const name = I.name(info.en);
+        const alt = name !== info.en ? info.en : I.altName(info.en);
         return el('button', {
           type: 'button', className: `deck-tile cat-${info.cat}`,
-          title: `${info.kind} — ${info.name}`,
+          title: `${info.kind} — ${name}`,
           onclick: () => onDeckClick(deck),
         }, [
           el('span', { className: 'kind', textContent: info.kind }),
-          el('span', { className: 'name', textContent: info.name }),
+          el('span', { className: 'name', textContent: name }),
           el('span', { className: 'meta' }, [
-            el('span', { className: 'ko', textContent: info.ko }),
+            el('span', { className: 'ko', textContent: [info.sub, alt].filter(Boolean).join(' · ') }),
             el('span', { textContent: `${deck.drawPile.length}/${deck.size}` }),
           ]),
         ]);
@@ -250,24 +267,27 @@
   }
 
   // ---------------- 카드 팝업 ----------------
-  function renderText(text, className = 'card-text') {
+  // 카드 텍스트(영문 원문)를 표시 언어로 바꾸고 {Skill} 토큰을 배지로
+  function renderText(en, className = 'card-text') {
     const p = el('p', { className });
-    text.split(/(\{(?:Lore|Influence|Observation|Strength|Will)\})/).forEach((part) => {
+    I.card(en).split(/(\{(?:Lore|Influence|Observation|Strength|Will)\})/).forEach((part) => {
       const m = part.match(/^\{(\w+)\}$/);
-      p.append(m ? el('span', { className: 'skill', textContent: SKILLS[m[1]], title: m[1] }) : part);
+      if (m) p.append(el('span', { className: 'skill', textContent: I.skill(m[1]), title: m[1] }));
+      else if (part) p.append(part);
     });
     return p;
   }
 
-  const choiceText = (label) => LABELS[label] ?? label;
+  const choiceText = (label) => (label === 'Pass' ? t('card.pass') : label === 'Fail' ? t('card.fail') : label);
   const choiceClass = (label) => (label === 'Pass' ? 'pass' : label === 'Fail' ? 'fail' : '');
+  const placeLine = (en) => (en ? [I.name(en), I.altName(en)].filter((x, i, a) => x && a.indexOf(x) === i).join(' · ') : null);
 
   // transcript를 선택지 기준으로 나눈 단계들: [{ choice, texts }]
   function segments(enc) {
     const segs = [{ choice: null, texts: [] }];
-    for (const t of enc.transcript) {
-      if (t.type === 'choice') segs.push({ choice: t.label, texts: [] });
-      else segs[segs.length - 1].texts.push(t.text);
+    for (const entry of enc.transcript) {
+      if (entry.type === 'choice') segs.push({ choice: entry.label, texts: [] });
+      else segs[segs.length - 1].texts.push(entry.text);
     }
     return segs;
   }
@@ -289,17 +309,19 @@
       // 칸 선택 단계
       const info = deckInfo(pendingDeck);
       box.replaceChildren(
-        cardHead(info.kind, info.name, '조사자가 있는 칸을 고르세요'),
+        cardHead(info.kind, I.name(info.en), t('card.pickSpace')),
         el('div', { className: 'card-body' }, [
-          el('div', { className: 'space-grid' }, pendingDeck.def.spaces.map((space) =>
-            el('button', { type: 'button', onclick: () => startEncounter(pendingDeck.key, space) }, [
-              space, placeKo(space) ? el('small', { textContent: placeKo(space) }) : null,
-            ]))),
+          el('div', { className: 'space-grid' }, pendingDeck.def.spaces.map((space) => {
+            const name = I.name(space);
+            return el('button', { type: 'button', onclick: () => startEncounter(pendingDeck.key, space) }, [
+              name, el('small', { textContent: name !== space ? space : I.altName(space) }),
+            ]);
+          })),
         ]),
         el('footer', { className: 'card-foot' }, [
           el('div', { className: 'foot-row' }, [
             el('span'),
-            el('button', { type: 'button', className: 'btn btn-quiet', textContent: '취소', onclick: () => { pendingDeck = null; renderEncounter(); } }),
+            el('button', { type: 'button', className: 'btn btn-quiet', textContent: t('card.cancel'), onclick: () => { pendingDeck = null; renderEncounter(); } }),
           ]),
         ]),
       );
@@ -308,7 +330,6 @@
     }
 
     const info = deckInfo(game.decks[enc.deckKey]);
-    const loc = enc.space ?? enc.card.location ?? null;
     const segs = segments(enc);
     const current = segs[segs.length - 1];
     const past = segs.slice(0, -1);
@@ -316,48 +337,49 @@
     const body = [];
     if (past.length) {
       body.push(el('div', { className: 'trail' }, [
-        '진행:',
-        ...segs.slice(1).map((s) => el('span', { className: `step ${choiceClass(s.choice)}`, textContent: choiceText(s.choice) })),
-        el('button', { type: 'button', textContent: showPast ? '접기' : '지난 내용 보기', onclick: () => { showPast = !showPast; renderEncounter(); } }),
+        t('card.progress'),
+        ...segs.slice(1).map((s) => el('span', { className: `step ${choiceClass(s.choice)}` }, [...renderText(choiceText(s.choice), '').childNodes])),
+        el('button', { type: 'button', textContent: showPast ? t('card.hidePast') : t('card.showPast'), onclick: () => { showPast = !showPast; renderEncounter(); } }),
       ]));
       if (showPast) {
         past.forEach((s, i) => body.push(el('div', { className: 'past' }, [
-          ...s.texts.map((t) => renderText(t)),
-          el('p', { className: 'made', textContent: `▶ ${choiceText(segs[i + 1].choice)}` }),
+          ...s.texts.map((x) => renderText(x)),
+          el('p', { className: 'made' }, ['▶ ', ...renderText(choiceText(segs[i + 1].choice), '').childNodes]),
         ])));
       }
     }
-    current.texts.forEach((t) => body.push(renderText(t)));
-    if (!current.texts.length) body.push(el('p', { className: 'card-text', textContent: '(추가 효과 없음)' }));
+    current.texts.forEach((x) => body.push(renderText(x)));
+    if (!current.texts.length) body.push(el('p', { className: 'card-text', textContent: t('card.noEffect') }));
 
     const foot = [];
     if (enc.finished) {
-      foot.push(el('button', { type: 'button', className: 'btn-card done', textContent: '조우 종료', onclick: () => { game.close(); update(); } }));
+      foot.push(el('button', { type: 'button', className: 'btn-card done', textContent: t('card.done'), onclick: () => { game.close(); update(); } }));
     } else {
       const labels = enc.choices.map((c) => c.label);
       const isTest = labels.length === 2 && labels.includes('Pass') && labels.includes('Fail');
       if (isTest) {
-        foot.push(el('p', { className: 'prompt', textContent: '주사위를 굴려 판정한 결과를 고르세요.' }));
+        foot.push(el('p', { className: 'prompt', textContent: t('card.rollPrompt') }));
         foot.push(el('div', { className: 'verdict' }, ['Pass', 'Fail'].map((label) =>
           el('button', { type: 'button', className: choiceClass(label), onclick: () => choose(labels.indexOf(label)) }, [
-            choiceText(label), el('small', { textContent: label === 'Pass' ? '5·6이 하나 이상' : '5·6이 없음' }),
+            choiceText(label), el('small', { textContent: label === 'Pass' ? t('card.passHint') : t('card.failHint') }),
           ]))));
       } else {
-        foot.push(el('p', { className: 'prompt', textContent: '어떻게 할지 고르세요.' }));
+        foot.push(el('p', { className: 'prompt', textContent: t('card.choosePrompt') }));
         foot.push(el('div', { className: 'options' }, enc.choices.map((c, i) =>
           el('button', { type: 'button', onclick: () => choose(i) }, renderText(choiceText(c.label), '')))));
       }
       foot.push(el('div', { className: 'foot-row' }, [
         el('span'),
         el('button', {
-          type: 'button', className: 'btn btn-quiet', textContent: '조우 중단',
-          onclick: () => askConfirm('이 조우를 중단할까요? 카드는 버린 더미로 갑니다.', () => { game.close(); update(); }, '중단'),
+          type: 'button', className: 'btn btn-quiet', textContent: t('card.abort'),
+          onclick: () => askConfirm(t('card.abortAsk'), () => { game.close(); update(); }, t('card.abortYes')),
         }),
       ]));
     }
 
+    const loc = enc.space ?? enc.card.location ?? null;
     box.replaceChildren(
-      cardHead(`${info.kind} · #${enc.card.id}`, enc.deckName.replace(/^(Research|Special) - /, ''), loc ? [loc, placeKo(loc)].filter(Boolean).join(' · ') : null),
+      cardHead(`${info.kind} · #${enc.card.id}`, I.name(enc.deckName.replace(/^(Research|Special) - /, '')), placeLine(loc)),
       el('div', { className: 'card-body' }, body),
       el('footer', { className: 'card-foot' }, foot),
     );
@@ -371,18 +393,25 @@
   }
 
   // ---------------- 기록 팝업 ----------------
+  function encounterTitle(enc) {
+    const loc = enc.space ?? enc.card.location ?? null;
+    return `${I.name(enc.deckName.replace(/^(Research|Special) - /, ''))} #${enc.card.id}${loc ? ` — ${I.name(loc)}` : ''}`;
+  }
+
   function renderHistory() {
     const items = game.history.map((enc) =>
       el('details', {}, [
-        el('summary', {}, [enc.title, enc.aborted ? el('span', { className: 'aborted', textContent: '중단됨' }) : null]),
-        ...enc.transcript.map((t) => (t.type === 'text' ? renderText(t.text, '') : el('p', { className: 'made', textContent: `▶ ${choiceText(t.label)}` }))),
+        el('summary', {}, [encounterTitle(enc), enc.aborted ? el('span', { className: 'aborted', textContent: t('history.aborted') }) : null]),
+        ...enc.transcript.map((entry) => (entry.type === 'text'
+          ? renderText(entry.text, '')
+          : el('p', { className: 'made' }, ['▶ ', ...renderText(choiceText(entry.label), '').childNodes]))),
       ]));
     $('history').replaceChildren(
       el('header', {}, [
-        el('h2', { textContent: `조우 기록 (${game.history.length})` }),
-        el('button', { type: 'button', className: 'btn btn-quiet', textContent: '닫기', onclick: () => closeOverlay('history-overlay') }),
+        el('h2', { textContent: t('history.title', { n: game.history.length }) }),
+        el('button', { type: 'button', className: 'btn btn-quiet', textContent: t('history.close'), onclick: () => closeOverlay('history-overlay') }),
       ]),
-      el('div', { className: 'list' }, items.length ? items : [el('p', { className: 'empty', textContent: '아직 기록이 없습니다.' })]),
+      el('div', { className: 'list' }, items.length ? items : [el('p', { className: 'empty', textContent: t('history.empty') })]),
     );
   }
 

@@ -97,7 +97,7 @@
     .chip span small { font-family: var(--f-card); font-style: italic; font-size: 12px; opacity: .8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .chip input:checked + span { border-color: var(--brass); color: var(--ink); background: #1c2a24; box-shadow: inset 0 0 0 1px var(--brass-dim); }
     .chip input:disabled + span { cursor: default; }
-    .chip input:disabled:checked + span::after { content: "필수"; position: absolute; top: 4px; right: 6px; font-size: 10px; color: var(--brass); }
+    .chip input:disabled:checked + span::after { content: attr(data-required); position: absolute; top: 4px; right: 6px; font-size: 10px; color: var(--brass); }
     .ao-row { display: flex; gap: 8px; }
     .ao-row select {
       flex: 1; min-width: 0; font: inherit; color: var(--ink); background: var(--abyss-2);
@@ -226,6 +226,12 @@
     .message { width: min(380px, 100%); padding: 18px; display: flex; flex-direction: column; gap: 14px; }
     .message p { margin: 0; }
     .message .row { display: flex; justify-content: flex-end; gap: 8px; }
+
+    /* 언어 전환 */
+    .lang-switch { display: flex; align-items: center; gap: 4px; margin-top: 18px; font-size: 12px; color: var(--ink-dim); }
+    .lang-switch span { margin-right: 6px; letter-spacing: .08em; }
+    .lang-switch button { border: 1px solid #2c3c40; background: transparent; color: var(--ink-dim); border-radius: 999px; padding: 4px 12px; font-size: 13px; }
+    .lang-switch button[aria-checked="true"] { border-color: var(--brass); color: var(--ink); background: #1c2a24; }
   </style>
 </head>
 <body>
@@ -233,40 +239,45 @@
   <section id="start-screen" class="screen" hidden>
     <p class="crest">ELDRITCH HORROR</p>
     <h1 class="start-title">조우 오라클</h1>
-    <p class="start-sub">카드를 뽑고, 주사위를 굴리고, 결과만 확인하세요.</p>
+    <p class="start-sub" data-i18n="start.sub"></p>
     <div class="start-actions">
       <div id="saved-game" class="saved-card" hidden>
         <strong id="saved-when"></strong>
         <p id="saved-summary"></p>
       </div>
-      <button type="button" id="continue-game" class="btn btn-primary" hidden>이어하기</button>
-      <button type="button" id="new-game" class="btn">새 게임</button>
+      <button type="button" id="continue-game" class="btn btn-primary" data-i18n="start.continue" hidden></button>
+      <button type="button" id="new-game" class="btn" data-i18n="start.new"></button>
+    </div>
+    <div class="lang-switch" role="radiogroup" aria-labelledby="lang-label">
+      <span id="lang-label" data-i18n="start.lang"></span>
+      <button type="button" role="radio" data-lang="ko">한국어</button>
+      <button type="button" role="radio" data-lang="en">English</button>
     </div>
   </section>
 
   <!-- 2. 게임 설정 -->
   <section id="setup-screen" class="screen" hidden>
     <div class="setup">
-      <h2>새 게임</h2>
+      <h2 data-i18n="setup.title"></h2>
       <div>
-        <p class="field-label">확장</p>
+        <p class="field-label" data-i18n="setup.expansions"></p>
         <div id="expansion-choices" class="chip-grid"></div>
       </div>
       <div>
-        <p class="field-label">고대의 존재</p>
+        <p class="field-label" data-i18n="setup.ao"></p>
         <div class="ao-row">
-          <select id="ancient-one-choices" aria-label="고대의 존재"></select>
-          <button type="button" id="random-ancient-one" class="btn">무작위</button>
+          <select id="ancient-one-choices" data-i18n-aria="setup.ao"></select>
+          <button type="button" id="random-ancient-one" class="btn" data-i18n="setup.random"></button>
         </div>
       </div>
       <div>
-        <p class="field-label">사이드 보드</p>
+        <p class="field-label" data-i18n="setup.boards"></p>
         <div id="board-choices" class="chip-grid"></div>
-        <p class="hint" id="no-boards">선택한 확장에는 사이드 보드가 없습니다.</p>
+        <p class="hint" id="no-boards" data-i18n="setup.noBoards"></p>
       </div>
       <div class="setup-actions">
-        <button type="button" id="cancel-setup" class="btn btn-quiet">취소</button>
-        <button type="button" id="start-game" class="btn btn-primary" disabled>게임 시작</button>
+        <button type="button" id="cancel-setup" class="btn btn-quiet" data-i18n="setup.cancel"></button>
+        <button type="button" id="start-game" class="btn btn-primary" data-i18n="setup.start" disabled></button>
       </div>
     </div>
   </section>
@@ -275,24 +286,26 @@
   <section id="game-screen" class="screen" hidden>
     <div class="topbar">
       <div class="who">
-        <p class="crest">고대의 존재</p>
+        <p class="crest" data-i18n="game.aoLabel"></p>
         <h1 id="game-ao"></h1>
         <p id="game-summary"></p>
       </div>
       <span class="save-dot" id="save-status"></span>
-      <button type="button" id="open-history" class="btn">기록</button>
-      <button type="button" id="reset-decks" class="btn btn-quiet"><span class="long">다시 섞기</span><span class="short">섞기</span></button>
-      <button type="button" id="go-home" class="btn btn-quiet"><span class="long">처음 화면</span><span class="short">처음</span></button>
+      <button type="button" id="open-history" class="btn" data-i18n="game.history"></button>
+      <button type="button" id="reset-decks" class="btn btn-quiet"><span class="long" data-i18n="game.reshuffle"></span><span class="short" data-i18n="game.reshuffleShort"></span></button>
+      <button type="button" id="go-home" class="btn btn-quiet"><span class="long" data-i18n="game.home"></span><span class="short" data-i18n="game.homeShort"></span></button>
     </div>
     <div id="decks" class="deck-grid"></div>
   </section>
 
   <!-- 팝업: 조우 카드 / 기록 / 확인 -->
   <div id="encounter-overlay" class="overlay" hidden><div id="encounter" class="card-face" role="dialog" aria-modal="true" aria-labelledby="encounter-title"></div></div>
-  <div id="history-overlay" class="overlay" hidden><div id="history" class="sheet" role="dialog" aria-modal="true" aria-label="조우 기록"></div></div>
+  <div id="history-overlay" class="overlay" hidden><div id="history" class="sheet" role="dialog" aria-modal="true" data-i18n-aria="history.title"></div></div>
   <div id="message-overlay" class="overlay" hidden><div id="message-box" class="sheet message" role="alertdialog" aria-modal="true"></div></div>
 
   <script src="data/encounters.js"></script>
+  <script src="data/encounters.ko.js"></script>
+  <script src="js/i18n.js"></script>
   <script src="js/engine.js"></script>
   <script src="js/storage.js"></script>
   <script src="js/app.js"></script>

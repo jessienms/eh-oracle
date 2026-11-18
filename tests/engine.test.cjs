@@ -180,3 +180,17 @@ test('random playthrough of every Ancient One with all expansions and boards', (
     roundTrip(game);
   }
 });
+
+test('Korean translations keep skill tokens and cover every card text', () => {
+  const ctx = { window: {} };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../data/encounters.ko.js'), 'utf8'), ctx);
+  const ko = ctx.window.EH_KO;
+  const source = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/i18n/source.en.json'), 'utf8'));
+  const tok = (s) => (s.match(/\{(Lore|Influence|Observation|Strength|Will)\}/g) ?? []).sort().join();
+  for (const [en, k] of Object.entries(ko)) {
+    assert.strictEqual(tok(k), tok(en), en);
+    assert.match(k, /[가-힣]/);
+  }
+  const missing = Object.values(source).filter((en) => !(en in ko));
+  assert.strictEqual(missing.length, 0, `untranslated: ${missing.length}, e.g. ${missing[0]}`);
+});
