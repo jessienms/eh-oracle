@@ -27,6 +27,7 @@
 - `js/app.js` — UI: 시작(이어하기/새 게임) → 설정(확장·고대의 존재·사이드 보드) → 게임(더미 버튼 → 장소 선택 → 뽑기 → 성공/실패·선택지 → 기록)
 - `data/encounters.js` — 생성된 카드 데이터(영문). 직접 수정 금지
 - `tools/import-reference-data.mjs` — 참조 앱의 `js/deckdata_*.js` → `data/encounters.js` 변환. 확장·고대의 존재·사이드 보드 메타데이터도 여기서 정의
+- `js/skill-icons.js` — 기술 아이콘(공식, 룰북 PDF의 아이콘 글꼴에서 추출). 생성물: `python3 -I tools/extract-icons.py` (pip: fonttools, pymupdf)
 - `js/i18n.js` — 언어 설정(ko/en, `eh-oracle:lang`에 따로 저장), UI 문구, 한국어 이름(고대의 존재·장소·더미)
 - `data/encounters.ko.js` — 카드 텍스트 번역 (영문 원문 → 한국어, 비공식). 생성물, 직접 수정 금지
 - `data/i18n/source.en.json` + `data/i18n/ko/*.json` — 번역 원본/결과. `tools/i18n.mjs`(extract/check/build), `tools/i18n-normalize.mjs`(용어 통일·조사 교정)

@@ -18,8 +18,10 @@
 | `rulebooks/EH01_Rulebook_KR.pdf` | 엘드리치 호러 기본판 룰북(한국어판) | 16 |
 | `rulebooks/EH01_Reference-Guide_KR.pdf` | 기본판 참조 안내서(한국어판, 210112) — 용어별 상세 규칙·FAQ | 16 |
 | `rulebooks/EH02_Forsaken-Lore_Rulesheet_KR.pdf` | <버림받은 지식> 확장 룰시트(한국어판) | 2 |
+| `rulebooks/EH_Round-Reference-Sheet_KR_A4.pdf` | 라운드 진행 참조표(A4, 사용자 제공 요약표 — 행동/조우/신화 단계, 전투 조우, 하우스 룰 포함) | 1 |
 
 텍스트 검색 예: `grep -n "탐험 조우" docs/reference/rulebooks/text/*.txt`
+공식 아이콘: 룰북 PDF에 `EldritchHorrorIcons` 글꼴이 들어 있다 → `tools/extract-icons.py`로 `js/skill-icons.js` 생성.
 PDF 텍스트에서 기술 아이콘은 `[`지식 `]`영향력 `|`관찰력 `}`힘 `{`의지 `@`결산 으로 나온다.
 
 ## 저작권

@@ -268,17 +268,11 @@
 
   // ---------------- 카드 팝업 ----------------
   // 카드 텍스트(영문 원문)를 표시 언어로 바꾸고 {Skill} 토큰을 배지로
-  // 기술 아이콘 (자체 제작 SVG, 24×24 선 아이콘)
-  const SKILL_ICONS = {
-    Lore: '<path d="M3 5c3-1 6-1 9 1v14c-3-2-6-2-9-1z"/><path d="M21 5c-3-1-6-1-9 1v14c3-2 6-2 9-1z"/>',
-    Influence: '<path d="M4 18h16"/><path d="M5 15 3.5 7l4.5 3.5L12 4l4 6.5L20.5 7 19 15z"/>',
-    Observation: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
-    Strength: '<path d="M7 11V7.5a1.8 1.8 0 0 1 3.6 0V10"/><path d="M10.6 10V6.5a1.8 1.8 0 0 1 3.6 0V10"/><path d="M14.2 10V7.5a1.8 1.8 0 0 1 3.6 0v6A7 7 0 0 1 10.8 20H10a5 5 0 0 1-5-5v-1.5A2.5 2.5 0 0 1 7.5 11h3"/>',
-    Will: '<path d="M12 3c.8 3.6 5.5 5.6 5.5 10.5a5.5 5.5 0 0 1-11 0c0-2.6 1.5-4.4 2.7-5.5.1 1.9.9 3 2 3.2-.3-2.9-.2-5.4.8-8.2z"/>',
-  };
+  // 기술 아이콘: 한국어판 룰북의 공식 아이콘 글꼴에서 추출 (js/skill-icons.js)
   function skillBadge(id) {
     const badge = el('span', { className: 'skill', title: id });
-    badge.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${SKILL_ICONS[id]}</svg>`;
+    const icon = window.EH_ICONS?.[id];
+    if (icon) badge.innerHTML = `<svg viewBox="${icon.viewBox}" aria-hidden="true"><path transform="scale(1,-1)" d="${icon.d}"/></svg>`;
     badge.append(I.skill(id));
     return badge;
   }
