@@ -21,7 +21,7 @@
       const v = root.localStorage.getItem(KEY);
       if (OPTIONS.includes(v)) return v;
     } catch { /* ignore */ }
-    return 'off';
+    return 'ko-M1'; // 기본: 켬 (음성이 있는 카드만 읽음)
   }
   let setting = readSetting();
 

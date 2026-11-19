@@ -209,6 +209,10 @@
     .card-face.revealing .card-foot { opacity: 0; pointer-events: none; }
     .card-face .card-foot { transition: opacity .25s ease; }
     .card-face.revealing { cursor: pointer; }
+    /* 선택 직후: 누른 버튼 강조, 나머지는 잠시 잠금 (효과음 뒤 다음 문단) */
+    .card-face.choosing .card-foot button { pointer-events: none; }
+    .card-face.choosing .card-foot button:not(.chosen) { opacity: .35; transition: opacity .2s; }
+    .card-foot button.chosen { transform: scale(.97); box-shadow: 0 0 0 3px rgba(106,77,28,.45); transition: transform .12s, box-shadow .12s; }
     .card-head { padding: 18px 22px 8px; border-bottom: 1px solid #cfc5ab; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
     .card-title { min-width: 0; }
     .original-toggle {
@@ -289,7 +293,7 @@
     .message .row { display: flex; justify-content: flex-end; gap: 8px; }
 
     /* 언어 전환 */
-    #voice-switch { margin-top: 8px; }
+    #voice-switch, #sfx-switch { margin-top: 8px; }
     .lang-switch { display: flex; align-items: center; gap: 4px; margin-top: 18px; font-size: 12px; color: var(--ink-dim); }
     .lang-switch span { margin-right: 6px; letter-spacing: .08em; }
     .lang-switch button { border: 1px solid #2c3c40; background: transparent; color: var(--ink-dim); border-radius: 999px; padding: 4px 12px; font-size: 13px; }
@@ -319,6 +323,11 @@
       <span id="voice-label" data-i18n="start.voice"></span>
       <button type="button" role="radio" data-voice="off" data-i18n="voice.off"></button>
       <button type="button" role="radio" data-voice="ko-M1" data-i18n="voice.ko"></button>
+    </div>
+    <div class="lang-switch" id="sfx-switch" role="radiogroup" aria-labelledby="sfx-label" hidden>
+      <span id="sfx-label" data-i18n="start.sfx"></span>
+      <button type="button" role="radio" data-sfx="off" data-i18n="sfx.off"></button>
+      <button type="button" role="radio" data-sfx="on" data-i18n="sfx.on"></button>
     </div>
   </section>
 
@@ -377,6 +386,7 @@
   <script src="js/card-backs.js"></script>
   <script src="js/voice-manifest.js"></script>
   <script src="js/voice.js"></script>
+  <script src="js/sfx.js"></script>
   <script src="js/engine.js"></script>
   <script src="js/storage.js"></script>
   <script src="js/app.js"></script>

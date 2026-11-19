@@ -41,6 +41,8 @@
     for (const b of document.querySelectorAll('.lang-switch button[data-lang]')) b.setAttribute('aria-checked', String(b.dataset.lang === I.lang));
     for (const b of document.querySelectorAll('.lang-switch button[data-voice]')) b.setAttribute('aria-checked', String(b.dataset.voice === EHVoice.setting));
     $('voice-switch').hidden = !EHVoice.available;
+    for (const b of document.querySelectorAll('.lang-switch button[data-sfx]')) b.setAttribute('aria-checked', String(b.dataset.sfx === EHSfx.setting));
+    $('sfx-switch').hidden = !EHSfx.available;
   }
 
   function showScreen(id) {
@@ -94,6 +96,9 @@
 
   for (const b of document.querySelectorAll('.lang-switch button[data-lang]')) {
     b.onclick = () => { I.setLang(b.dataset.lang); showStart(); b.focus(); };
+  }
+  for (const b of document.querySelectorAll('.lang-switch button[data-sfx]')) {
+    b.onclick = () => { EHSfx.set(b.dataset.sfx); EHSfx.unlock(); EHSfx.play('choice'); applyStaticText(); b.focus(); };
   }
   for (const b of document.querySelectorAll('.lang-switch button[data-voice]')) {
     b.onclick = () => { EHVoice.set(b.dataset.voice); EHVoice.unlock(); applyStaticText(); b.focus(); };
@@ -190,6 +195,7 @@
   }
 
   $('go-home').onclick = () => {
+    cancelChoosing();
     EHVoice.stop();
     save();
     game = null;
@@ -308,6 +314,7 @@
 
   function onDeckClick(deck) {
     EHVoice.unlock();
+    EHSfx.unlock();
     if (game.current && !game.current.finished) { renderEncounter(); return; }
     showPast = false;
     if (deck.def.type === 'spaces') {
@@ -324,7 +331,18 @@
     showOriginal = false;
     revealNext = 'flip';
     game.start(deckKey, space);
+    EHSfx.play(entranceSound(deckKey));
     update();
+  }
+
+  // 카드 등장 효과음 (분류별)
+  function entranceSound(deckKey) {
+    if (deckKey === 'general') return 'general';
+    if (deckKey === 'otherWorld') return 'otherWorld';
+    if (deckKey === 'expedition') return 'expedition';
+    if (deckKey.startsWith('research:')) return 'research';
+    if (deckKey.startsWith('special:')) return 'special';
+    return 'location'; // 아메리카·유럽·아시아/호주, 사이드 보드 지역 조우
   }
 
   // ---------------- 카드 팝업 ----------------
@@ -445,13 +463,13 @@
       if (isTest) {
         foot.push(el('p', { className: 'prompt', textContent: t('card.rollPrompt') }));
         foot.push(el('div', { className: 'verdict' }, ['Pass', 'Fail'].map((label) =>
-          el('button', { type: 'button', className: choiceClass(label), onclick: () => choose(labels.indexOf(label)) }, [
+          el('button', { type: 'button', className: choiceClass(label), onclick: (e) => choose(labels.indexOf(label), e.currentTarget) }, [
             choiceText(label), el('small', { textContent: label === 'Pass' ? t('card.passHint') : t('card.failHint') }),
           ]))));
       } else {
         foot.push(el('p', { className: 'prompt', textContent: t('card.choosePrompt') }));
         foot.push(el('div', { className: 'options' }, enc.choices.map((c, i) =>
-          el('button', { type: 'button', onclick: () => choose(i) }, renderText(choiceText(c.label), '')))));
+          el('button', { type: 'button', onclick: (e) => choose(i, e.currentTarget) }, renderText(choiceText(c.label), '')))));
       }
       foot.push(el('div', { className: 'foot-row' }, [
         backButton(enc),
@@ -570,12 +588,13 @@
 
   function backButton(enc) {
     return enc.canGoBack
-      ? el('button', { type: 'button', className: 'btn btn-quiet back', textContent: `← ${t('card.back')}`, onclick: () => { EHVoice.stop(); game.back(); update(); } })
+      ? el('button', { type: 'button', className: 'btn btn-quiet back', textContent: `← ${t('card.back')}`, onclick: () => { cancelChoosing(); EHVoice.stop(); game.back(); update(); } })
       : el('span');
   }
 
   // 취소: 뽑은 카드를 더미 맨 위로 되돌리고 팝업을 닫는다. 끝난 조우는 그대로 종료로 처리
   function cancelEncounter() {
+    cancelChoosing();
     if (pendingDeck) { pendingDeck = null; renderEncounter(); return; }
     if (!game?.current) return;
     if (game.current.finished) game.close();
@@ -583,11 +602,31 @@
     update();
   }
 
-  function choose(index) {
+  // 선택: 효과음(성공·실패·그 외) → 잠깐 뒤 다음 문단. 그동안 다른 버튼은 잠근다
+  const CHOICE_DELAY = { pass: 700, fail: 700, choice: 350 };
+  let choosing = 0;
+  function choose(index, button) {
+    if (choosing || !game?.current) return;
+    const label = game.current.choices[index]?.label;
+    const sound = label === 'Pass' ? 'pass' : label === 'Fail' ? 'fail' : 'choice';
     EHVoice.stop();
-    revealNext = 'text';
-    game.choose(index);
-    update();
+    EHSfx.play(sound);
+    button?.classList.add('chosen');
+    $('encounter').classList.add('choosing');
+    choosing = setTimeout(() => {
+      choosing = 0;
+      $('encounter').classList.remove('choosing');
+      if (!game?.current) return;
+      revealNext = 'text';
+      game.choose(index);
+      update();
+    }, CHOICE_DELAY[sound]);
+  }
+
+  function cancelChoosing() {
+    clearTimeout(choosing);
+    choosing = 0;
+    $('encounter').classList.remove('choosing');
   }
 
   // ---------------- 기록 팝업 ----------------
