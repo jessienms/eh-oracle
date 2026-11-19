@@ -28,7 +28,7 @@
 - `data/encounters.js` — 생성된 카드 데이터(영문). 직접 수정 금지
 - `tools/import-reference-data.mjs` — 참조 앱의 `js/deckdata_*.js` → `data/encounters.js` 변환. 확장·고대의 존재·사이드 보드 메타데이터도 여기서 정의
 - `js/skill-icons.js` — 기술 아이콘(공식, 룰북 PDF의 아이콘 글꼴에서 추출). 생성물: `python3 -I tools/extract-icons.py` (pip: fonttools, pymupdf)
-- `js/card-backs.js` + `assets/card-backs/*.webp` — 조우 카드 뒷면(위키, 300×465). 생성물: `python3 -I tools/fetch-card-backs.py` (pip: pillow, 네트워크: 위키 허용 필요). 탐험·조사·특수는 대표 뒷면 하나를 공통으로 씀
+- `js/card-backs.js` + `assets/card-backs/*.webp`, `assets/space-icons/*.webp` — 조우 카드 뒷면(위키, 300×465)과 도시·황무지·바다 칸 표식(100×100, 칸 선택 버튼에 사용). 생성물: `python3 -I tools/fetch-card-backs.py` (pip: pillow, 네트워크: 위키 허용 필요). 탐험·조사·특수는 대표 뒷면 하나를 공통으로 씀
 - `js/i18n.js` — 언어 설정(ko/en, `eh-oracle:lang`에 따로 저장), UI 문구, 한국어 이름(고대의 존재·장소·더미)
 - `data/encounters.ko.js` — 카드 텍스트 번역 (영문 원문 → 한국어, 비공식). 생성물, 직접 수정 금지
 - `data/i18n/source.en.json` + `data/i18n/ko/*.json` — 번역 원본/결과. `tools/i18n.mjs`(extract/check/build), `tools/i18n-normalize.mjs`(용어 통일·조사 교정)

@@ -353,9 +353,11 @@
       box.replaceChildren(
         cardHead(info.kind, I.name(info.en), t('card.pickSpace')),
         el('div', { className: 'card-body' }, [
-          el('div', { className: 'space-grid' }, pendingDeck.def.spaces.map((space) => {
+          el('div', { className: `space-grid${pendingDeck.def.spaces.some((x) => window.EH_SPACE_ICONS?.[x]) ? ' with-icons' : ''}` }, pendingDeck.def.spaces.map((space) => {
             const name = I.name(space);
+            const icon = window.EH_SPACE_ICONS?.[space]; // 도시·황무지·바다 게임판 표식
             return el('button', { type: 'button', onclick: () => startEncounter(pendingDeck.key, space) }, [
+              icon ? el('img', { src: icon, alt: '', className: 'space-icon' }) : null,
               name, el('small', { textContent: name !== space ? space : I.altName(space) }),
             ]);
           })),
