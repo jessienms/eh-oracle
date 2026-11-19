@@ -47,5 +47,17 @@ window.EH_ART = {
 "general|Forsaken Lore|15#Sea": "assets/encounter-art/7209f6407ffc.webp",
 "general|Forsaken Lore|16#City": "assets/encounter-art/35b8cfbd4745.webp",
 "general|Forsaken Lore|16#Wilderness": "assets/encounter-art/4775c2ce6281.webp",
-"general|Forsaken Lore|16#Sea": "assets/encounter-art/34a625fe0e7d.webp"
+"general|Forsaken Lore|16#Sea": "assets/encounter-art/34a625fe0e7d.webp",
+"america|Eldritch Horror|1#Arkham": "assets/encounter-art/f1d98119ec53.webp",
+"america|Eldritch Horror|1#Buenos Aires": "assets/encounter-art/2796e955b577.webp",
+"america|Eldritch Horror|1#San Francisco": "assets/encounter-art/1f21faf0de25.webp",
+"america|Eldritch Horror|2#Arkham": "assets/encounter-art/a8356d9b9edf.webp",
+"america|Eldritch Horror|2#Buenos Aires": "assets/encounter-art/093b193fcf5a.webp",
+"america|Eldritch Horror|2#San Francisco": "assets/encounter-art/3e0cfbf154ff.webp",
+"america|Eldritch Horror|3#Arkham": "assets/encounter-art/b74bc25008e1.webp",
+"america|Eldritch Horror|3#Buenos Aires": "assets/encounter-art/7b16cb7a0f78.webp",
+"america|Eldritch Horror|3#San Francisco": "assets/encounter-art/b5b7ea900be0.webp",
+"america|Eldritch Horror|4#Arkham": "assets/encounter-art/37b1d4e07ab8.webp",
+"america|Eldritch Horror|4#Buenos Aires": "assets/encounter-art/ad25f8a71d4f.webp",
+"america|Eldritch Horror|4#San Francisco": "assets/encounter-art/7d9e97eac117.webp"
 };
