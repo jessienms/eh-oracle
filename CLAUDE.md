@@ -18,7 +18,7 @@
 - 카드 데이터를 다시 가져오면: import → `node tools/i18n.mjs extract` → 새 문장만 번역 → normalize → build.
 - 카드 데이터는 전 확장(9종) 포함. 게임 시작 시 고른 확장으로 필터링.
 - 미지원(별도 규칙 필요): 황폐화(Devastation), 미스틱 폐허, 드림퀘스트, 프렐류드, 모험, 탐험 더미 2개.
-- 위키(eldritchhorror.fandom.com)는 현재 세션 네트워크에서 차단됨.
+- 위키 접근: 개인 클라우드 환경 "eh-oracle"에서 eldritchhorror.fandom.com·eldritch-horror.fandom.com·static.wikia.nocookie.net 허용됨 (Default 환경에서는 차단).
 
 ## 구조 (빌드 없음 — `index.html`을 브라우저로 바로 연다)
 - `index.html` — 화면 뼈대
@@ -28,6 +28,7 @@
 - `data/encounters.js` — 생성된 카드 데이터(영문). 직접 수정 금지
 - `tools/import-reference-data.mjs` — 참조 앱의 `js/deckdata_*.js` → `data/encounters.js` 변환. 확장·고대의 존재·사이드 보드 메타데이터도 여기서 정의
 - `js/skill-icons.js` — 기술 아이콘(공식, 룰북 PDF의 아이콘 글꼴에서 추출). 생성물: `python3 -I tools/extract-icons.py` (pip: fonttools, pymupdf)
+- `js/card-backs.js` + `assets/card-backs/*.webp` — 조우 카드 뒷면(위키, 300×465). 생성물: `python3 -I tools/fetch-card-backs.py` (pip: pillow, 네트워크: 위키 허용 필요). 탐험·조사·특수는 대표 뒷면 하나를 공통으로 씀
 - `js/i18n.js` — 언어 설정(ko/en, `eh-oracle:lang`에 따로 저장), UI 문구, 한국어 이름(고대의 존재·장소·더미)
 - `data/encounters.ko.js` — 카드 텍스트 번역 (영문 원문 → 한국어, 비공식). 생성물, 직접 수정 금지
 - `data/i18n/source.en.json` + `data/i18n/ko/*.json` — 번역 원본/결과. `tools/i18n.mjs`(extract/check/build), `tools/i18n-normalize.mjs`(용어 통일·조사 교정)
@@ -43,7 +44,7 @@
 ## 디자인
 - 한 화면 고정(페이지 스크롤 없음): 초기 화면 / 설정 / 카드 더미 격자(남은 높이를 채움) + 팝업(카드 앞면·기록·확인). 긴 내용은 팝업 안에서만 스크롤.
 - 단일 다크 테마(심해색 바탕, 놋쇠 강조, 뼈색 카드 앞면). 색·글꼴은 `index.html`의 `:root` 토큰.
-- 더미 타일 색 = 분류(지역/사이드 보드/조사/다른 세계/탐험/특수). 폰(≤520px)은 3열 압축 타일.
+- 더미 타일 = 실제 카드 뒷면 이미지 + 위·아래 어둡게 깔고 글씨(위: 종류, 아래: 이름·장수). 탐험 타일 이름 = 맨 위 카드 장소. 뒷면이 없는 더미는 분류 색 타일. 폰(≤520px)은 3열 압축 타일.
 - 글꼴: IM Fell English SC(영문 이름), Nanum Myeongjo(한글 제목), IBM Plex Sans KR(UI), Crimson Pro(카드 본문) — Google Fonts.
 
 ## 배포 (claude.ai Artifact)

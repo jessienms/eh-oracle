@@ -233,8 +233,9 @@
         const info = deckInfo(deck);
         const name = I.name(info.en);
         const alt = name !== info.en ? info.en : I.altName(info.en);
-        return el('button', {
-          type: 'button', className: `deck-tile cat-${info.cat}`,
+        const back = window.EH_CARD_BACKS?.[cardBackKey(deck.key)];
+        const tile = el('button', {
+          type: 'button', className: `deck-tile cat-${info.cat}${back ? ' has-back' : ''}`,
           title: `${info.kind} — ${name}`,
           onclick: () => onDeckClick(deck),
         }, [
@@ -245,8 +246,18 @@
             el('span', { textContent: `${deck.drawPile.length}/${deck.size}` }),
           ]),
         ]);
+        if (back) tile.style.setProperty('--back', `url("${back}")`);
+        return tile;
       }),
     );
+  }
+
+  // 더미 → 카드 뒷면 이미지 (js/card-backs.js). 탐험·조사·특수는 대표 뒷면 하나를 공통으로 쓴다
+  function cardBackKey(key) {
+    if (key === 'research:Antarctica') return 'researchAntarctica';
+    if (key.startsWith('research:')) return 'research';
+    if (key.startsWith('special:')) return 'special';
+    return key;
   }
 
   function onDeckClick(deck) {
