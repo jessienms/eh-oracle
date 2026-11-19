@@ -260,6 +260,8 @@
     .space-grid button { border: 1px solid #a99c79; background: #f6f1e4; color: var(--bone-ink); border-radius: 10px; padding: 14px 10px; font-family: var(--f-display); font-size: 18px; line-height: 1.15; }
     .space-grid button small { display: block; font: 12px var(--f-ui); color: var(--bone-dim); }
     .space-grid button:hover { border-color: #6a4d1c; background: #fffaf0; }
+    /* 지역 조우의 도시 선택: 위에서 아래로 한 줄씩 */
+    .space-grid:not(.with-icons) { grid-template-columns: 1fr; }
     .space-grid.with-icons { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .space-grid.with-icons button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 6px 12px; }
     .space-icon { width: 56px; height: 56px; filter: drop-shadow(0 2px 3px rgba(0,0,0,.35)); }
