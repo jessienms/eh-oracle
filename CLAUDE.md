@@ -29,6 +29,7 @@
 - `tools/import-reference-data.mjs` — 참조 앱의 `js/deckdata_*.js` → `data/encounters.js` 변환. 확장·고대의 존재·사이드 보드 메타데이터도 여기서 정의
 - `js/skill-icons.js` — 기술 아이콘(공식, 룰북 PDF의 아이콘 글꼴에서 추출). 생성물: `python3 -I tools/extract-icons.py` (pip: fonttools, pymupdf)
 - `js/card-backs.js` + `assets/card-backs/*.webp`, `assets/space-icons/*.webp` — 조우 카드 뒷면(위키, 300×465)과 도시·황무지·바다 칸 표식(100×100, 칸 선택 버튼에 사용). 생성물: `python3 -I tools/fetch-card-backs.py` (pip: pillow, 네트워크: 위키 허용 필요). 탐험·조사·특수는 대표 뒷면 하나를 공통으로 씀
+- `js/voice.js` + `js/voice-manifest.js` + `assets/voice/ko-M1/*.m4a` — 카드 낭독(기본판 + 버림받은 지식만, Supertonic 3 M1, 오픈소스·로컬 생성). 더미별 묶음 파일을 문단마다 [파일, 시작초, 길이초]로 잘라 재생. 생성: `.venv-tts/bin/python -I tools/tts/generate_voice.py` (pip: supertonic, 네트워크: huggingface.co·us.aws.cdn.hf.co, 약 55분, 바뀐 문장만 다시 합성). 번역을 고치면 다시 생성 (테스트가 오래된 음성을 잡아냄)
 - `js/i18n.js` — 언어 설정(ko/en, `eh-oracle:lang`에 따로 저장), UI 문구, 한국어 이름(고대의 존재·장소·더미)
 - `data/encounters.ko.js` — 카드 텍스트 번역 (영문 원문 → 한국어, 비공식). 생성물, 직접 수정 금지
 - `data/i18n/source.en.json` + `data/i18n/ko/*.json` — 번역 원본/결과. `tools/i18n.mjs`(extract/check/build), `tools/i18n-normalize.mjs`(용어 통일·조사 교정)
@@ -49,9 +50,11 @@
 - 더미 타일 순서: 지역 조우(아메리카·유럽·아시아/호주) → 일반 → 나머지 데이터 순서 (`DECK_ORDER`, UI에서만 정렬).
 - 카드 팝업 비율: 56:87 (`--card-w`, 팝업 영역 기준 cq 단위). 글이 길면 화면 높이까지 늘어난 뒤 본문만 스크롤.
 - 등장 연출: 새 카드는 더미 뒷면 → 뒤집기(0.9초) → 앞면, 현재 문단은 읽는 속도(한 14자/초, 영 25자/초)로 한 글자씩 드러남. 드러나는 동안 카드 탭/아무 키 → 즉시 전부 표시, 선택 버튼은 다 드러난 뒤 표시. 뒤로·원문 전환·저장 복원은 연출 없이 바로. prefers-reduced-motion이면 연출 없음.
+- 낭독: 시작 화면 '낭독: 끔/한국어'(`eh-oracle:voice`, 언어 설정과 별개). 켜면 새 문단의 음성을 재생하고 글자 드러내기를 음성 길이에 맞춤. 탭하면 글자만 바로 표시(낭독은 계속). 선택·뒤로·취소·닫기·처음 화면이면 멈춤. iOS는 더미 탭 때 무음으로 재생 잠금 해제. 음성 문장 변환: 숫자는 한국어로, 테스트는 '관찰력 마이너스 일 테스트'(숫자로 끝나면 M1이 끝 음절을 삼킴).
 - 글꼴: IM Fell English SC(영문 이름), Nanum Myeongjo(한글 제목), IBM Plex Sans KR(UI), Crimson Pro(카드 본문) — Google Fonts.
 
 ## 배포 (claude.ai Artifact)
 - 주소: https://claude.ai/artifact/7HV7ngoik5dH6jNgUta7iK (비공개)
 - `npm run build` → `dist/eh-oracle.html` (index.html + 스크립트 + 데이터를 한 파일로, dist/는 git 제외) → Artifact 도구로 같은 파일 경로를 다시 게시하면 같은 주소가 갱신된다.
+- 낭독 음성은 페이지에 넣지 않고 Artifact `files`로 따로 게시 (`dist/artifact-files.json` 목록, 15개·약 70MB). 음성을 바꿨을 때만 함께 다시 게시하면 된다 (빠뜨린 파일은 이전 버전 것이 유지됨).
 - Artifact 안에서는 `confirm()`/`alert()`가 동작하지 않는다 → 화면 안 확인 상자(`askConfirm`/`showMessage`)만 쓴다.
