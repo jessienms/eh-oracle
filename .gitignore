@@ -1,5 +1,5 @@
 dist/
 data/i18n/chunks/
 .cache/
-.venv-tts/
+.venv-tts
 __pycache__/
