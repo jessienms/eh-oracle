@@ -257,7 +257,31 @@
         return tile;
       }),
     );
+    layoutDecks();
   }
+
+  // 타일 배치: 세로 5:7 타일이 남은 화면에 모두 들어가면서 가장 커지는 열 수를 고른다 (스크롤 없음)
+  const TILE_RATIO = 7 / 5;
+  const TILE_MAX_W = 250;
+  function layoutDecks() {
+    const grid = $('decks');
+    const n = grid.children.length;
+    if (!n || grid.offsetParent === null) return;
+    const gap = window.innerWidth <= 520 ? 6 : 10;
+    const { width: W, height: H } = grid.getBoundingClientRect();
+    let best = { cols: 1, w: 0 };
+    for (let cols = 1; cols <= n; cols++) {
+      const rows = Math.ceil(n / cols);
+      const w = Math.min((W - gap * (cols - 1)) / cols, (H - gap * (rows - 1)) / rows / TILE_RATIO, TILE_MAX_W);
+      if (w > best.w + 0.5) best = { cols, w };
+    }
+    const w = Math.max(40, Math.floor(best.w));
+    grid.style.setProperty('--cols', best.cols);
+    grid.style.setProperty('--tile-w', `${w}px`);
+    grid.style.setProperty('--tile-gap', `${gap}px`);
+    grid.classList.toggle('compact', w < 125);
+  }
+  new ResizeObserver(() => layoutDecks()).observe($('decks'));
 
   // 더미 → 카드 뒷면 이미지 (js/card-backs.js). 탐험·조사·특수는 대표 뒷면 하나를 공통으로 쓴다
   function cardBackKey(key) {
