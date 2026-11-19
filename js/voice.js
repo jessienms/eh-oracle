@@ -33,8 +33,49 @@
     target.addEventListener('error', fail, { once: true });
   });
 
+  // ---- 미리 받기: 음성 파일을 IndexedDB에 저장 (이 기기·이 브라우저에만) ----
+  const DB_NAME = 'eh-oracle-voice';
+  const STORE = 'files';
+  let dbPromise = null;
+  function db() {
+    if (!root.indexedDB) return Promise.reject(new Error('no IndexedDB'));
+    dbPromise ??= new Promise((resolve, reject) => {
+      const req = root.indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = () => req.result.createObjectStore(STORE);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => { dbPromise = null; reject(req.error); };
+    });
+    return dbPromise;
+  }
+  function idb(mode, fn) {
+    return db().then((d) => new Promise((resolve, reject) => {
+      const tx = d.transaction(STORE, mode);
+      const req = fn(tx.objectStore(STORE));
+      tx.oncomplete = () => resolve(req?.result);
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    }));
+  }
+  const sizeOf = (file) => manifest.sizes?.[manifest.files.indexOf(file)];
+  const objectUrls = new Map(); // file → blob: URL (재생할 때 만든다)
+
+  // 저장된 파일이 있으면 blob URL, 없거나 오래됐으면 서버 주소
+  async function sourceFor(file) {
+    if (objectUrls.has(file)) return objectUrls.get(file);
+    try {
+      const rec = await idb('readonly', (st) => st.get(file));
+      if (rec?.blob && rec.size === sizeOf(file)) {
+        const url = URL.createObjectURL(rec.blob);
+        objectUrls.set(file, url);
+        return url;
+      }
+    } catch { /* 저장소를 못 쓰면 서버에서 */ }
+    return new URL(file, root.location.href).href;
+  }
+
   async function playClip(clip, my) {
-    const url = new URL(clip.file, root.location.href).href;
+    const url = await sourceFor(clip.file);
+    if (my !== token) return;
     if (audio.src !== url) {
       audio.src = url;
       await once(audio, 'loadedmetadata');
@@ -91,6 +132,59 @@
           return; // 파일을 못 읽으면 조용히 멈춘다 (글자는 계속 드러남)
         }
       }
+    },
+
+    // 미리 받기 상태: { stored, total, complete, files } (바이트)
+    async downloadStatus() {
+      const total = (manifest?.sizes ?? []).reduce((a, b) => a + b, 0);
+      let stored = 0;
+      let files = 0;
+      try {
+        for (const f of manifest?.files ?? []) {
+          const rec = await idb('readonly', (st) => st.get(f));
+          if (rec?.blob && rec.size === sizeOf(f)) { stored += rec.size; files++; }
+        }
+      } catch {
+        return { stored: 0, total, complete: false, files: 0, unsupported: true };
+      }
+      return { stored, total, files, complete: files === (manifest?.files.length ?? 0) };
+    },
+
+    // 전부 받기. onProgress(받은 바이트, 전체 바이트). 이미 받은 최신 파일은 건너뜀
+    async downloadAll(onProgress = () => {}) {
+      if (!manifest) throw new Error('no voice');
+      try { await navigator.storage?.persist?.(); } catch { /* 지원 안 하면 그냥 진행 */ }
+      const total = manifest.sizes.reduce((a, b) => a + b, 0);
+      let done = 0;
+      for (const [i, file] of manifest.files.entries()) {
+        const size = manifest.sizes[i];
+        const have = await idb('readonly', (st) => st.get(file)).catch(() => null);
+        if (have?.blob && have.size === size) { done += size; onProgress(done, total); continue; }
+        const res = await fetch(new URL(file, root.location.href).href);
+        if (!res.ok) throw new Error(`${file}: HTTP ${res.status}`);
+        const reader = res.body.getReader();
+        const chunks = [];
+        let got = 0;
+        for (;;) {
+          const { done: end, value } = await reader.read();
+          if (end) break;
+          chunks.push(value);
+          got += value.length;
+          onProgress(done + Math.min(got, size), total);
+        }
+        const blob = new Blob(chunks, { type: 'video/mp4' });
+        await idb('readwrite', (st) => st.put({ blob, size: blob.size }, file));
+        done += size;
+        onProgress(done, total);
+      }
+    },
+
+    async clearDownloads() {
+      for (const url of objectUrls.values()) URL.revokeObjectURL(url);
+      objectUrls.clear();
+      this.stop();
+      if (audio) audio.removeAttribute('src');
+      await idb('readwrite', (st) => st.clear()).catch(() => {});
     },
 
     stop() {

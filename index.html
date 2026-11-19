@@ -294,6 +294,13 @@
 
     /* 언어 전환 */
     #voice-switch, #sfx-switch { margin-top: 8px; }
+    .voice-download { display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 6px 8px; margin-top: 8px; font-size: 12px; color: var(--ink-dim); max-width: 340px; }
+    .voice-download .label { letter-spacing: .08em; margin-right: 2px; }
+    .voice-download button { border: 1px solid #2c3c40; background: transparent; color: var(--ink-dim); border-radius: 999px; padding: 4px 12px; font-size: 13px; }
+    .voice-download button.primary { border-color: var(--brass-dim); color: var(--ink); }
+    .voice-download .ok { color: var(--ink); }
+    .voice-download .err { color: #e0a49a; flex-basis: 100%; text-align: center; }
+    .voice-download progress { width: 120px; height: 6px; accent-color: var(--brass); }
     .lang-switch { display: flex; align-items: center; gap: 4px; margin-top: 18px; font-size: 12px; color: var(--ink-dim); }
     .lang-switch span { margin-right: 6px; letter-spacing: .08em; }
     .lang-switch button { border: 1px solid #2c3c40; background: transparent; color: var(--ink-dim); border-radius: 999px; padding: 4px 12px; font-size: 13px; }
@@ -324,6 +331,7 @@
       <button type="button" role="radio" data-voice="off" data-i18n="voice.off"></button>
       <button type="button" role="radio" data-voice="ko-M1" data-i18n="voice.ko"></button>
     </div>
+    <div class="voice-download" id="voice-download" hidden></div>
     <div class="lang-switch" id="sfx-switch" role="radiogroup" aria-labelledby="sfx-label" hidden>
       <span id="sfx-label" data-i18n="start.sfx"></span>
       <button type="button" role="radio" data-sfx="off" data-i18n="sfx.off"></button>

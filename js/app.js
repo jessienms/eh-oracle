@@ -41,6 +41,7 @@
     for (const b of document.querySelectorAll('.lang-switch button[data-lang]')) b.setAttribute('aria-checked', String(b.dataset.lang === I.lang));
     for (const b of document.querySelectorAll('.lang-switch button[data-voice]')) b.setAttribute('aria-checked', String(b.dataset.voice === EHVoice.setting));
     $('voice-switch').hidden = !EHVoice.available;
+    renderVoiceDownload();
     for (const b of document.querySelectorAll('.lang-switch button[data-sfx]')) b.setAttribute('aria-checked', String(b.dataset.sfx === EHSfx.setting));
     $('sfx-switch').hidden = !EHSfx.available;
   }
@@ -97,6 +98,58 @@
   for (const b of document.querySelectorAll('.lang-switch button[data-lang]')) {
     b.onclick = () => { I.setLang(b.dataset.lang); showStart(); b.focus(); };
   }
+  // ---- 음성 미리 받기 ----
+  let downloading = null; // { done, total } 받는 중이면
+  const mb = (n) => (n / 1024 / 1024).toFixed(0);
+
+  async function renderVoiceDownload(errorText = '') {
+    const box = $('voice-download');
+    if (!EHVoice.available) { box.hidden = true; return; }
+    const st = downloading ? null : await EHVoice.downloadStatus();
+    if (st?.unsupported) { box.hidden = true; return; }
+    box.hidden = false;
+    const parts = [];
+    if (downloading) {
+      const pct = Math.floor((downloading.done / downloading.total) * 100);
+      parts.push(el('span', { textContent: t('dl.progress', { pct, done: mb(downloading.done), total: mb(downloading.total) }) }),
+        el('progress', { max: 100, value: pct }));
+    } else if (st.complete) {
+      parts.push(el('span', { className: 'ok', textContent: t('dl.done', { size: mb(st.total) }) }),
+        el('button', { type: 'button', textContent: t('dl.delete'), onclick: deleteVoice }));
+    } else {
+      parts.push(el('button', {
+        type: 'button', className: 'primary',
+        textContent: st.stored ? t('dl.resume', { done: mb(st.stored), total: mb(st.total) }) : t('dl.start', { size: mb(st.total) }),
+        onclick: downloadVoice,
+      }));
+      if (errorText) parts.push(el('span', { className: 'err', textContent: errorText }));
+    }
+    box.replaceChildren(el('span', { className: 'label', textContent: t('dl.label') }), ...parts);
+  }
+
+  async function downloadVoice() {
+    if (downloading) return;
+    downloading = { done: 0, total: 1 };
+    renderVoiceDownload();
+    let last = 0;
+    try {
+      await EHVoice.downloadAll((done, total) => {
+        downloading = { done, total };
+        const now = performance.now();
+        if (now - last > 150 || done === total) { last = now; renderVoiceDownload(); }
+      });
+      downloading = null;
+      renderVoiceDownload();
+    } catch (e) {
+      downloading = null;
+      renderVoiceDownload(t('dl.failed'));
+    }
+  }
+
+  function deleteVoice() {
+    askConfirm(t('dl.deleteAsk'), async () => { await EHVoice.clearDownloads(); renderVoiceDownload(); }, t('dl.delete'));
+  }
+
   for (const b of document.querySelectorAll('.lang-switch button[data-sfx]')) {
     b.onclick = () => { EHSfx.set(b.dataset.sfx); EHSfx.unlock(); EHSfx.play('choice'); applyStaticText(); b.focus(); };
   }
@@ -134,7 +187,7 @@
   function showSetup() {
     $('expansion-choices').replaceChildren(
       ...DATA.expansions.map((e) => chip('expansion', e.id, expansionName(e.id), ko() ? e.id : e.ko, {
-        checked: true, disabled: !!e.core, onchange: refreshSetup,
+        checked: !!e.core, disabled: !!e.core, onchange: refreshSetup, // 기본: 기본판만 (확장은 모두 꺼짐)
       })),
     );
     $('ancient-one-choices').value = '';
