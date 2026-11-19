@@ -507,6 +507,8 @@
     const past = segs.slice(0, -1);
 
     const body = [];
+    const art = cardArt(enc);
+    if (art) body.push(art);
     if (past.length) {
       body.push(el('div', { className: 'trail' }, [
         t('card.progress'),
@@ -557,6 +559,16 @@
     box.querySelector('.card-body').scrollTop = 0;
     if (revealNext) startReveal(box, revealNext, window.EH_CARD_BACKS?.[cardBackKey(enc.deckKey)], current.texts);
     revealNext = null;
+  }
+
+  // 장면 삽화: 그림이 있는 카드만 (js/encounter-art.js, 키 = 카드 uid#칸 또는 카드 uid). 없으면 지금처럼 글만
+  function cardArt(enc) {
+    const src = window.EH_ART?.[enc.space ? `${enc.card.uid}#${enc.space}` : enc.card.uid];
+    if (!src) return null;
+    const fig = el('figure', { className: 'card-art' }, [
+      el('img', { src, alt: '', decoding: 'async', onerror: () => fig.remove() }),
+    ]);
+    return fig;
   }
 
   // ---------------- 등장 연출 ----------------

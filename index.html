@@ -228,6 +228,9 @@
     .card-head h2 { font-family: var(--f-display); font-weight: 400; font-size: 24px; line-height: 1.15; margin: 2px 0 0; }
     .card-head .loc { font-family: var(--f-ui); font-size: 13px; color: var(--bone-dim); }
     .card-body { padding: 12px 22px; overflow-y: auto; min-height: 0; flex: 1 1 auto; }
+    /* 장면 삽화 (있는 카드만, js/encounter-art.js): 본문 맨 위, 카드 안쪽 테두리까지 꽉 채움. 본문과 함께 스크롤 */
+    .card-art { margin: -12px -15px 12px; border-bottom: 1px solid #cfc5ab; }
+    .card-art img { display: block; width: 100%; aspect-ratio: 640 / 448; max-height: 38cqh; object-fit: cover; background: #c9bfa4; }
     .card-text { font-family: var(--f-card); font-size: 18px; line-height: 1.45; margin: 0 0 10px; }
     .card-text:last-child { margin-bottom: 0; }
     .trail { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0 0 10px; font-size: 12px; color: var(--bone-dim); }
@@ -395,6 +398,7 @@
   <script src="js/i18n.js"></script>
   <script src="js/skill-icons.js"></script>
   <script src="js/card-backs.js"></script>
+  <script src="js/encounter-art.js"></script>
   <script src="js/audio-session.js"></script>
   <script src="js/voice-manifest.js"></script>
   <script src="js/voice.js"></script>

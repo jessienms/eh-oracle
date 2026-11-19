@@ -256,3 +256,21 @@ test('voice manifest covers every base + Forsaken Lore card text with the curren
     assert.ok(offset + length <= voice.sizes[file], t);
   }
 });
+
+test('encounter art manifest points at real cards and existing files', () => {
+  const file = path.join(__dirname, '../js/encounter-art.js');
+  if (!fs.existsSync(file)) return;
+  const ctx = { window: {} };
+  vm.runInNewContext(fs.readFileSync(file, 'utf8'), ctx);
+  const keys = new Set();
+  for (const deck of Object.values(data.decks)) {
+    for (const c of deck.cards) {
+      if (c.spaces) for (const s of Object.keys(c.spaces)) keys.add(`${c.uid}#${s}`);
+      else keys.add(c.uid);
+    }
+  }
+  for (const [k, f] of Object.entries(ctx.window.EH_ART)) {
+    assert.ok(keys.has(k), `unknown art key ${k}`);
+    assert.ok(fs.existsSync(path.join(__dirname, '..', f)), `missing art file ${f}`);
+  }
+});
