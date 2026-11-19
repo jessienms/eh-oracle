@@ -231,6 +231,8 @@
     /* 장면 삽화 (있는 카드만, js/encounter-art.js): 본문 맨 위, 카드 안쪽 테두리까지 꽉 채움. 본문과 함께 스크롤 */
     .card-art { margin: -12px -15px 12px; border-bottom: 1px solid #cfc5ab; }
     .card-art img { display: block; width: 100%; aspect-ratio: 640 / 448; max-height: 38cqh; object-fit: cover; background: #c9bfa4; }
+    /* 폰(좁은 화면): 그림 높이를 줄여 본문·선택 버튼 자리를 남긴다 (가로로 잘라 보여줌) */
+    @container (max-width: 560px) { .card-art img { max-height: 20cqh; object-position: 50% 45%; } }
     .card-text { font-family: var(--f-card); font-size: 18px; line-height: 1.45; margin: 0 0 10px; }
     .card-text:last-child { margin-bottom: 0; }
     .trail { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0 0 10px; font-size: 12px; color: var(--bone-dim); }
