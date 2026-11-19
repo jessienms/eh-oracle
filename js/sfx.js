@@ -123,6 +123,22 @@
       tone(ctx, wet, t + 0.08, 233, { type: 'sawtooth', d: 0.55, peak: 0.05, to: 220 });
       tone(ctx, wet, t + 0.08, 247, { type: 'sawtooth', d: 0.55, peak: 0.05, to: 233 });
     },
+    // 조우 종료: 카드를 훑어 넘기는 종이 소리 (차르르) + 더미에 내려놓는 툭
+    close(ctx, dry, wet, t) {
+      let at = t;
+      const n = 16;
+      for (let i = 0; i < n; i++) {
+        const k = i / (n - 1);
+        const gap = 0.045 - 0.028 * Math.sin(k * Math.PI); // 가운데가 가장 빠르게
+        const peak = 0.22 * (0.55 + 0.45 * Math.sin(k * Math.PI)) * (0.85 + Math.random() * 0.3);
+        noise(ctx, dry, at, { dur: 0.035, peak, a: 0.002, filter: 'bandpass', f0: 2600 + Math.random() * 1600, f1: 1500 + Math.random() * 600, q: 1.1 });
+        at += gap * (0.85 + Math.random() * 0.3);
+      }
+      noise(ctx, wet, t, { dur: at - t + 0.05, peak: 0.05, a: 0.05, filter: 'highpass', f0: 4000 }); // 종이 결
+      tone(ctx, dry, at + 0.02, 120, { type: 'sine', d: 0.12, to: 70, peak: 0.22 });
+      noise(ctx, dry, at + 0.02, { dur: 0.06, peak: 0.12, filter: 'lowpass', f0: 900 });
+    },
+
     // 그 외 선택: 짧은 나무 똑
     choice(ctx, dry, wet, t) {
       tone(ctx, dry, t, 660, { type: 'sine', d: 0.09, peak: 0.18, to: 440 });
@@ -131,7 +147,7 @@
   };
 
   // 효과음별 음량 보정 (미리듣기 렌더의 최대 진폭을 비슷하게 맞춘 값)
-  const LEVEL = { location: 1.15, general: 1.1, expedition: 2.1, otherWorld: 1.5, research: 1.0, special: 0.75, pass: 2.2, fail: 0.85, choice: 1.4 };
+  const LEVEL = { close: 1.8, location: 1.15, general: 1.1, expedition: 2.1, otherWorld: 1.5, research: 1.0, special: 0.75, pass: 2.2, fail: 0.85, choice: 1.4 };
 
   // 같은 소리를 어느 컨텍스트에든 그린다 (실시간 재생 / 미리듣기용 오프라인 렌더)
   function render(ctx, name, t = ctx.currentTime + 0.01) {

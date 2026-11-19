@@ -525,7 +525,7 @@
 
     const foot = [];
     if (enc.finished) {
-      foot.push(el('button', { type: 'button', className: 'btn-card done', textContent: t('card.done'), onclick: () => { game.close(); update(); } }));
+      foot.push(el('button', { type: 'button', className: 'btn-card done', textContent: t('card.done'), onclick: () => { EHSfx.play('close'); game.close(); update(); } }));
       foot.push(el('div', { className: 'foot-row' }, [backButton(enc), el('span')]));
     } else {
       const labels = enc.choices.map((c) => c.label);
@@ -674,7 +674,7 @@
     cancelChoosing();
     if (pendingDeck) { pendingDeck = null; renderEncounter(); return; }
     if (!game?.current) return;
-    if (game.current.finished) game.close();
+    if (game.current.finished) { EHSfx.play('close'); game.close(); } // 끝난 조우는 종료로
     else game.cancel();
     update();
   }
