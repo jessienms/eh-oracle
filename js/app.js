@@ -11,6 +11,8 @@
   let game = null;
   let pendingDeck = null; // 칸 선택 중인 더미
   let showPast = false; // 팝업에서 지난 단계 펼침 여부
+  let revealNext = null; // 다음 렌더에서 연출: 'flip'(새 카드) | 'text'(선택 후 다음 문단)
+  let currentReveal = null; // 진행 중인 글자 드러내기 (건너뛰기용)
   let showOriginal = false; // 팝업에서 카드 원문(영문) 보기 — 번역 확인용, 새 카드마다 꺼짐
   const $ = (id) => document.getElementById(id);
 
@@ -227,9 +229,14 @@
     return { cat: 'location', kind: def.name, en: def.name };
   }
 
+  // 타일 순서: 지역 조우(아메리카·유럽·아시아/호주) → 일반 → 나머지는 데이터 순서 그대로
+  const DECK_ORDER = { america: 0, europe: 1, asia: 2, general: 3 };
+  const deckRank = (deck, i) => DECK_ORDER[deck.key] ?? 10 + i;
+
   function renderDecks() {
+    const decks = game.availableDecks().map((deck, i) => [deckRank(deck, i), deck]).sort((a, b) => a[0] - b[0]).map(([, d]) => d);
     $('decks').replaceChildren(
-      ...game.availableDecks().map((deck) => {
+      ...decks.map((deck) => {
         const info = deckInfo(deck);
         const name = I.name(info.en);
         const alt = name !== info.en ? info.en : I.altName(info.en);
@@ -275,6 +282,7 @@
     pendingDeck = null;
     showPast = false;
     showOriginal = false;
+    revealNext = 'flip';
     game.start(deckKey, space);
     update();
   }
@@ -334,6 +342,7 @@
   }
 
   function renderEncounter() {
+    finishReveal();
     const box = $('encounter');
     const enc = game?.current;
     if (!enc && !pendingDeck) { showOriginal = false; closeOverlay('encounter-overlay'); return; }
@@ -381,7 +390,7 @@
         ])));
       }
     }
-    current.texts.forEach((x) => body.push(renderText(x)));
+    current.texts.forEach((x) => body.push(renderText(x, 'card-text fresh')));
     if (!current.texts.length) body.push(el('p', { className: 'card-text', textContent: t('card.noEffect') }));
 
     const foot = [];
@@ -416,6 +425,77 @@
     );
     openOverlay('encounter-overlay');
     box.querySelector('.card-body').scrollTop = 0;
+    if (revealNext) startReveal(box, revealNext, window.EH_CARD_BACKS?.[cardBackKey(enc.deckKey)]);
+    revealNext = null;
+  }
+
+  // ---------------- 등장 연출 ----------------
+  // 새 카드: 더미 뒷면이 보였다가 뒤집히며 앞면이 나온다. 그 뒤 현재 문단이 읽는 속도로 한 글자씩 드러난다.
+  // 드러나는 동안 카드를 누르거나 아무 키나 누르면 바로 전부 보인다. 선택 버튼은 다 드러난 뒤에 나타난다.
+  const READ_RATE = { ko: 14, en: 25 }; // 초당 글자 수
+  const FLIP_MS = 900;
+
+  function splitIntoUnits(p) {
+    const units = [];
+    for (const node of [...p.childNodes]) {
+      if (node.nodeType === Node.TEXT_NODE) {
+        const frag = document.createDocumentFragment();
+        for (const ch of Array.from(node.textContent)) {
+          const span = el('span', { className: 'ch', textContent: ch });
+          frag.append(span);
+          units.push(span);
+        }
+        node.replaceWith(frag);
+      } else {
+        node.classList.add('ch'); // 기술 배지는 한 덩어리로
+        units.push(node);
+      }
+    }
+    return units;
+  }
+
+  function startReveal(box, mode, back) {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const units = [...box.querySelectorAll('.card-text.fresh')].flatMap(splitIntoUnits);
+    const flip = mode === 'flip' && back;
+    box.classList.add('revealing');
+    if (flip) {
+      box.style.setProperty('--flip-back', `url("${back}")`);
+      box.classList.remove('flipping');
+      void box.offsetWidth; // 애니메이션 다시 시작
+      box.classList.add('flipping');
+    }
+    const rate = READ_RATE[I.lang] ?? READ_RATE.ko;
+    const startAt = performance.now() + (flip ? FLIP_MS : 120);
+    let shown = 0;
+    let raf = 0;
+
+    const finish = () => {
+      cancelAnimationFrame(raf);
+      for (const u of units) u.classList.add('on');
+      box.classList.remove('revealing', 'flipping');
+      box.removeEventListener('click', skip, true);
+      document.removeEventListener('keydown', onKey, true);
+      if (currentReveal === controller) currentReveal = null;
+      box.querySelector('.card-foot button:not(.btn-quiet)')?.focus();
+    };
+    const skip = (e) => { e.stopPropagation(); e.preventDefault(); finish(); };
+    const onKey = (e) => { if (e.key !== 'Escape') { e.preventDefault(); finish(); } };
+    const tick = (now) => {
+      const n = Math.min(units.length, Math.max(0, Math.floor(((now - startAt) / 1000) * rate)));
+      while (shown < n) units[shown++].classList.add('on');
+      if (shown >= units.length && now >= startAt) finish();
+      else raf = requestAnimationFrame(tick);
+    };
+    const controller = { finish };
+    currentReveal = controller;
+    box.addEventListener('click', skip, true);
+    document.addEventListener('keydown', onKey, true);
+    raf = requestAnimationFrame(tick);
+  }
+
+  function finishReveal() {
+    currentReveal?.finish();
   }
 
   function backButton(enc) {
@@ -434,6 +514,7 @@
   }
 
   function choose(index) {
+    revealNext = 'text';
     game.choose(index);
     update();
   }
