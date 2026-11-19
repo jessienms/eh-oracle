@@ -383,6 +383,7 @@
     showPast = false;
     showOriginal = false;
     revealNext = 'flip';
+    EHVoice.unlock(); // 칸 선택 버튼도 탭이므로 여기서 오디오를 깨운다
     game.start(deckKey, space);
     EHSfx.play(entranceSound(deckKey));
     update();
@@ -433,7 +434,7 @@
     return segs;
   }
 
-  function cardHead(kind, title, loc, { originalToggle = false } = {}) {
+  function cardHead(kind, title, loc, { originalToggle = false, replay = null } = {}) {
     // 원문 토글: 한국어로 볼 때만. 누르면 카드 텍스트·선택지를 영문 원문으로 바꿔 번역을 확인한다
     const toggle = originalToggle && I.lang !== 'en'
       ? el('button', {
@@ -442,13 +443,18 @@
       })
       : null;
     toggle?.setAttribute('aria-pressed', String(showOriginal));
+    // 다시 듣기: 지금 문단 낭독을 처음부터 (자동 재생이 막혔을 때도 탭으로 들을 수 있게)
+    const replayBtn = replay
+      ? el('button', { type: 'button', className: 'original-toggle replay', textContent: '🔊', title: t('card.replay'), onclick: (e) => { e.stopPropagation(); EHVoice.unlock(); startVoice(replay); } })
+      : null;
+    replayBtn?.setAttribute('aria-label', t('card.replay'));
     return el('header', { className: 'card-head' }, [
       el('div', { className: 'card-title' }, [
         el('div', { className: 'kind', textContent: kind }),
         el('h2', { id: 'encounter-title', textContent: title }),
         loc ? el('div', { className: 'loc', textContent: loc }) : null,
       ]),
-      toggle,
+      el('div', { className: 'head-tools' }, [replayBtn, toggle]),
     ]);
   }
 
@@ -532,7 +538,7 @@
 
     const loc = enc.space ?? enc.card.location ?? null;
     box.replaceChildren(
-      cardHead(`${info.kind} · #${enc.card.id}`, I.name(enc.deckName.replace(/^(Research|Special) - /, '')), placeLine(loc), { originalToggle: true }),
+      cardHead(`${info.kind} · #${enc.card.id}`, I.name(enc.deckName.replace(/^(Research|Special) - /, '')), placeLine(loc), { originalToggle: true, replay: replayClips(current.texts) }),
       el('div', { className: 'card-body' }, body),
       el('footer', { className: 'card-foot' }, foot),
     );
@@ -582,7 +588,7 @@
       const units = splitIntoUnits(p);
       const dur = clips[i] ? clips[i].dur * 1000 : (units.length / rate) * 1000;
       const item = { units, start: t, dur, shown: 0 };
-      t += dur + (clips[i] ? 500 : 0);
+      t += dur + (clips[i] ? 350 : 0); // voice.js의 문단 사이 숨과 같게
       return item;
     });
     voiceSync = (i) => { // 음성이 실제로 시작된 시각에 맞춰 뒤 문단 일정을 다시 잡는다
@@ -629,6 +635,13 @@
     raf = requestAnimationFrame(tick);
   }
 
+  // 현재 문단 중 음성이 있는 것 (없으면 다시 듣기 버튼을 숨김)
+  function replayClips(texts) {
+    if (!EHVoice.enabled) return null;
+    const clips = texts.map((en) => EHVoice.clip(en));
+    return clips.some(Boolean) ? clips : null;
+  }
+
   // 낭독: 새 문단이 나올 때만. 취소·뒤로·닫기·다음 문단이면 멈춘다
   let voiceSync = null;
   function startVoice(clips) {
@@ -663,6 +676,7 @@
     const label = game.current.choices[index]?.label;
     const sound = label === 'Pass' ? 'pass' : label === 'Fail' ? 'fail' : 'choice';
     EHVoice.stop();
+    EHVoice.unlock();
     EHSfx.play(sound);
     button?.classList.add('chosen');
     $('encounter').classList.add('choosing');

@@ -248,10 +248,11 @@ test('voice manifest covers every base + Forsaken Lore card text with the curren
   }
   const missing = [...texts].filter((t) => !voice.clips[t]);
   assert.strictEqual(missing.length, 0, `no voice for ${missing.length} texts, e.g. ${missing[0]}`);
-  const stale = [...texts].filter((t) => voice.clips[t][3] !== crypto.createHash('sha1').update(ko[t]).digest('hex').slice(0, 8));
+  const stale = [...texts].filter((t) => voice.clips[t][4] !== crypto.createHash('sha1').update(ko[t]).digest('hex').slice(0, 8));
   assert.strictEqual(stale.length, 0, `voice is older than the translation for ${stale.length} texts — run tools/tts/generate_voice.py`);
   for (const t of texts) {
-    const [file, start, dur] = voice.clips[t];
-    assert.ok(voice.files[file] && start >= 0 && dur > 0.2, t);
+    const [file, offset, length, dur] = voice.clips[t];
+    assert.ok(voice.files[file] && offset >= 0 && length > 100 && dur > 0.2, t);
+    assert.ok(offset + length <= voice.sizes[file], t);
   }
 });

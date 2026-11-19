@@ -29,7 +29,7 @@
 - `tools/import-reference-data.mjs` — 참조 앱의 `js/deckdata_*.js` → `data/encounters.js` 변환. 확장·고대의 존재·사이드 보드 메타데이터도 여기서 정의
 - `js/skill-icons.js` — 기술 아이콘(공식, 룰북 PDF의 아이콘 글꼴에서 추출). 생성물: `python3 -I tools/extract-icons.py` (pip: fonttools, pymupdf)
 - `js/card-backs.js` + `assets/card-backs/*.webp`, `assets/space-icons/*.webp` — 조우 카드 뒷면(위키, 300×465)과 도시·황무지·바다 칸 표식(100×100, 칸 선택 버튼에 사용). 생성물: `python3 -I tools/fetch-card-backs.py` (pip: pillow, 네트워크: 위키 허용 필요). 탐험·조사·특수는 대표 뒷면 하나를 공통으로 씀
-- `js/voice.js` + `js/voice-manifest.js` + `assets/voice/ko-M1/*.mp4` — 카드 낭독(기본판 + 버림받은 지식만, Supertonic 3 M1, 오픈소스·로컬 생성). 더미별 묶음 파일을 문단마다 [파일, 시작초, 길이초]로 잘라 재생. 생성: `.venv-tts/bin/python -I tools/tts/generate_voice.py` (pip: supertonic, 네트워크: huggingface.co·us.aws.cdn.hf.co, 약 55분, 바뀐 문장만 다시 합성). 번역을 고치면 다시 생성 (테스트가 오래된 음성을 잡아냄)
+- `js/voice.js` + `js/voice-manifest.js` + `assets/voice/ko-M1/*.mp3` — 카드 낭독(기본판 + 버림받은 지식만, Supertonic 3 M1, 오픈소스·로컬 생성). 더미별 묶음 파일 = 문단마다 독립 MP3를 이어 붙인 것. 매니페스트 clips: [파일, 바이트 위치, 바이트 길이, 길이초, 번역 해시]. 재생: 그 바이트만 잘라(저장본 Blob.slice 또는 Range 요청, 서버가 무시하면 통째로 받아 세션 동안 기억) decodeAudioData → Web Audio. `<audio>` 요소는 쓰지 않음(iOS 자동재생 제한·탐색 지연으로 소리가 안 나던 문제). 생성: `.venv-tts/bin/python -I tools/tts/generate_voice.py` (pip: supertonic, 네트워크: huggingface.co·us.aws.cdn.hf.co, 약 55분, 바뀐 문장만 다시 합성). 번역을 고치면 다시 생성 (테스트가 오래된 음성을 잡아냄)
 - `js/sfx.js` — 효과음. Web Audio로 그 자리에서 합성(파일 없음): 카드 등장(지역·일반·탐험·다른 세계·조사·특수), 선택(성공·실패·그 외). 설정 `eh-oracle:sfx`(기본 켬). 미리듣기 렌더는 `EHSfx.render(OfflineAudioContext, name)`
 - `js/i18n.js` — 언어 설정(ko/en, `eh-oracle:lang`에 따로 저장), UI 문구, 한국어 이름(고대의 존재·장소·더미)
 - `data/encounters.ko.js` — 카드 텍스트 번역 (영문 원문 → 한국어, 비공식). 생성물, 직접 수정 금지
@@ -51,7 +51,7 @@
 - 더미 타일 순서: 지역 조우(아메리카·유럽·아시아/호주) → 일반 → 나머지 데이터 순서 (`DECK_ORDER`, UI에서만 정렬).
 - 카드 팝업 비율: 56:87 (`--card-w`, 팝업 영역 기준 cq 단위). 글이 길면 화면 높이까지 늘어난 뒤 본문만 스크롤.
 - 등장 연출: 새 카드는 더미 뒷면 → 뒤집기(0.9초) → 앞면, 현재 문단은 읽는 속도(한 14자/초, 영 25자/초)로 한 글자씩 드러남. 드러나는 동안 카드 탭/아무 키 → 즉시 전부 표시, 선택 버튼은 다 드러난 뒤 표시. 뒤로·원문 전환·저장 복원은 연출 없이 바로. prefers-reduced-motion이면 연출 없음.
-- 낭독: 시작 화면 '낭독: 끔/한국어'(`eh-oracle:voice`, 기본 켬, 언어 설정과 별개). 켜면 새 문단의 음성을 재생하고 글자 드러내기를 음성 길이에 맞춤. 탭하면 글자만 바로 표시(낭독은 계속). 선택·뒤로·취소·닫기·처음 화면이면 멈춤. iOS는 더미 탭 때 무음으로 재생 잠금 해제. 음성 문장 변환: 숫자는 한국어로, 테스트는 '관찰력 마이너스 일 테스트'(숫자로 끝나면 M1이 끝 음절을 삼킴).
+- 낭독: 시작 화면 '낭독: 끔/한국어'(`eh-oracle:voice`, 기본 켬, 언어 설정과 별개). 켜면 새 문단의 음성을 재생하고 글자 드러내기를 음성 길이에 맞춤. 탭하면 글자만 바로 표시(낭독은 계속). 선택·뒤로·취소·닫기·처음 화면이면 멈춤. 탭할 때마다(더미·칸·선택) AudioContext를 깨움(`EHVoice.unlock`). 카드 머리의 🔊 '다시 듣기'로 현재 문단을 다시 재생. 음성 문장 변환: 숫자는 한국어로, 테스트는 '관찰력 마이너스 일 테스트'(숫자로 끝나면 M1이 끝 음절을 삼킴).
 - 음성 미리 받기: 시작 화면 '음성: 미리 받기 (70MB)' → 15개 파일을 IndexedDB(`eh-oracle-voice`)에 저장, 재생 시 저장본(blob)을 먼저 씀. 매니페스트 `sizes`로 최신 여부 확인(크기가 다르면 다시 받음). '삭제'로 비움. 페이지를 여는 데는 여전히 인터넷 필요.
 - 설정 화면 확장 기본값: 기본판만 체크(확장은 모두 꺼짐).
 - 효과음: 카드를 뽑을 때 분류별 등장음(뒤집기와 함께). 선택 시 성공/실패/그 외 소리 → 누른 버튼 강조·나머지 잠금 → 0.7초(성공·실패)/0.35초(그 외) 뒤 다음 문단. 그 사이 취소·뒤로·처음 화면이면 취소(`cancelChoosing`).
@@ -60,5 +60,5 @@
 ## 배포 (claude.ai Artifact)
 - 주소: https://claude.ai/artifact/7HV7ngoik5dH6jNgUta7iK (비공개)
 - `npm run build` → `dist/eh-oracle.html` (index.html + 스크립트 + 데이터를 한 파일로, dist/는 git 제외) → Artifact 도구로 같은 파일 경로를 다시 게시하면 같은 주소가 갱신된다.
-- 낭독 음성은 페이지에 넣지 않고 Artifact `files`로 따로 게시 (`dist/artifact-files.json` 목록, 15개·약 70MB). 음성을 바꿨을 때만 함께 다시 게시하면 된다 (빠뜨린 파일은 이전 버전 것이 유지됨).
+- 낭독 음성은 페이지에 넣지 않고 Artifact `files`로 따로 게시 (`dist/artifact-files.json` 목록, 15개·약 66MB, .mp3). 한 번 게시는 64MB까지라 두 번에 나눠 올린다. 음성을 바꿨을 때만 함께 다시 게시하면 된다 (빠뜨린 파일은 이전 버전 것이 유지됨).
 - Artifact 안에서는 `confirm()`/`alert()`가 동작하지 않는다 → 화면 안 확인 상자(`askConfirm`/`showMessage`)만 쓴다.
