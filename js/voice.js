@@ -174,6 +174,7 @@
     // 사용자 탭 처리 안에서 부른다: 브라우저가 탭 전에는 소리를 막으므로 여기서 오디오를 깨워 둔다
     unlock() {
       if (!this.enabled) return;
+      root.EHAudioSession?.ensurePlayback(); // iOS 무음 스위치를 켜 둬도 들리게
       try {
         const c = audioContext();
         if (c.state !== 'running') c.resume().catch(() => {});

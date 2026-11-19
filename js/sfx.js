@@ -172,11 +172,13 @@
     // 사용자 탭 안에서 부른다 (iOS 등은 탭 전에는 소리를 막는다)
     unlock() {
       if (!this.enabled) return;
+      root.EHAudioSession?.ensurePlayback(); // iOS 무음 스위치를 켜 둬도 들리게
       ctx ??= new AC();
       if (ctx.state === 'suspended') ctx.resume().catch(() => {});
     },
     play(name) {
       if (!this.enabled || !SOUNDS[name]) return;
+      root.EHAudioSession?.ensurePlayback();
       try {
         ctx ??= new AC();
         if (ctx.state === 'suspended') ctx.resume().catch(() => {});
