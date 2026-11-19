@@ -114,11 +114,11 @@
     .who p { margin: 0; font-size: 12px; color: var(--ink-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .save-dot { font-size: 11px; color: var(--ink-dim); }
 
-    /* 더미 타일 = 세로 5:7 고정. 열 수·크기는 js(layoutDecks)가 남은 화면에 맞춰 --cols, --tile-w로 정한다 */
+    /* 더미 타일 = 실제 조우 카드 비율 56:87 (Standard American 56×87mm) ±10%. 열 수·크기는 js(layoutDecks)가 남은 화면에 맞춰 --cols, --tile-w, --tile-h로 정한다 */
     .deck-grid {
       flex: 1; min-height: 0; display: grid; gap: var(--tile-gap, 10px);
       grid-template-columns: repeat(var(--cols, 3), var(--tile-w, 150px));
-      grid-auto-rows: calc(var(--tile-w, 150px) * 7 / 5);
+      grid-auto-rows: var(--tile-h, calc(var(--tile-w, 150px) * 87 / 56));
       justify-content: center; align-content: center;
     }
     .deck-tile {
@@ -177,11 +177,11 @@
       background: rgba(4, 8, 10, .72); backdrop-filter: blur(2px);
       padding: max(12px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
     }
-    /* 카드 팝업 = 더미 타일과 같은 세로 5:7 비율. 화면 높이에 맞춰 줄이고, 글이 길면 화면 높이까지 늘어난 뒤 안에서 스크롤 */
+    /* 카드 팝업 = 더미 타일과 같은 실제 카드 비율 56:87. 화면 높이에 맞춰 줄이고, 글이 길면 화면 높이까지 늘어난 뒤 안에서 스크롤 */
     #encounter-overlay { container-type: size; }
     .card-face {
-      --card-w: min(460px, 100cqw, calc(100cqh * 5 / 7));
-      width: var(--card-w); min-height: min(calc(var(--card-w) * 7 / 5), 100cqh); max-height: 100cqh;
+      --card-w: min(460px, 100cqw, calc(100cqh * 56 / 87));
+      width: var(--card-w); min-height: min(calc(var(--card-w) * 87 / 56), 100cqh); max-height: 100cqh;
       box-sizing: border-box; display: flex; flex-direction: column;
       background: var(--bone); color: var(--bone-ink); border-radius: 14px;
       box-shadow: 0 20px 60px rgba(0,0,0,.6), inset 0 0 0 6px var(--bone), inset 0 0 0 7px #b9ad8e;

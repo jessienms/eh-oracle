@@ -260,8 +260,10 @@
     layoutDecks();
   }
 
-  // 타일 배치: 세로 5:7 타일이 남은 화면에 모두 들어가면서 가장 커지는 열 수를 고른다 (스크롤 없음)
-  const TILE_RATIO = 7 / 5;
+  // 타일 배치: 실제 카드 비율(56:87) 근처에서, 남은 화면에 다 들어가면서 가장 넓게 채우는 열 수·모양을 고른다 (스크롤 없음)
+  // 비율은 ±10%까지만 늘이거나 줄여 빈 공간을 줄인다 (1:1.40 ~ 1:1.71)
+  const TILE_RATIO = 87 / 56; // 실제 조우 카드 56×87mm
+  const RATIO_FLEX = 0.1;
   const TILE_MAX_W = 250;
   function layoutDecks() {
     const grid = $('decks');
@@ -269,15 +271,22 @@
     if (!n || grid.offsetParent === null) return;
     const gap = window.innerWidth <= 520 ? 6 : 10;
     const { width: W, height: H } = grid.getBoundingClientRect();
-    let best = { cols: 1, w: 0 };
+    let best = null;
     for (let cols = 1; cols <= n; cols++) {
       const rows = Math.ceil(n / cols);
-      const w = Math.min((W - gap * (cols - 1)) / cols, (H - gap * (rows - 1)) / rows / TILE_RATIO, TILE_MAX_W);
-      if (w > best.w + 0.5) best = { cols, w };
+      const maxW = Math.min((W - gap * (cols - 1)) / cols, TILE_MAX_W);
+      const maxH = (H - gap * (rows - 1)) / rows;
+      if (maxW <= 0 || maxH <= 0) continue;
+      const ratio = Math.min(TILE_RATIO * (1 + RATIO_FLEX), Math.max(TILE_RATIO * (1 - RATIO_FLEX), maxH / maxW));
+      const w = Math.min(maxW, maxH / ratio);
+      const area = w * w * ratio;
+      if (!best || area > best.area + 1) best = { cols, w, h: w * ratio, area };
     }
+    if (!best) return;
     const w = Math.max(40, Math.floor(best.w));
     grid.style.setProperty('--cols', best.cols);
     grid.style.setProperty('--tile-w', `${w}px`);
+    grid.style.setProperty('--tile-h', `${Math.floor(best.h)}px`);
     grid.style.setProperty('--tile-gap', `${gap}px`);
     grid.classList.toggle('compact', w < 125);
   }
