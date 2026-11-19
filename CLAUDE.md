@@ -29,7 +29,7 @@
 - `tools/import-reference-data.mjs` — 참조 앱의 `js/deckdata_*.js` → `data/encounters.js` 변환. 확장·고대의 존재·사이드 보드 메타데이터도 여기서 정의
 - `js/skill-icons.js` — 기술 아이콘(공식, 룰북 PDF의 아이콘 글꼴에서 추출). 생성물: `python3 -I tools/extract-icons.py` (pip: fonttools, pymupdf)
 - `js/card-backs.js` + `assets/card-backs/*.webp`, `assets/space-icons/*.webp` — 조우 카드 뒷면(위키, 300×465)과 도시·황무지·바다 칸 표식(100×100, 칸 선택 버튼에 사용). 생성물: `python3 -I tools/fetch-card-backs.py` (pip: pillow, 네트워크: 위키 허용 필요). 탐험·조사·특수는 대표 뒷면 하나를 공통으로 씀
-- `js/voice.js` + `js/voice-manifest.js` + `assets/voice/ko-M1/*.m4a` — 카드 낭독(기본판 + 버림받은 지식만, Supertonic 3 M1, 오픈소스·로컬 생성). 더미별 묶음 파일을 문단마다 [파일, 시작초, 길이초]로 잘라 재생. 생성: `.venv-tts/bin/python -I tools/tts/generate_voice.py` (pip: supertonic, 네트워크: huggingface.co·us.aws.cdn.hf.co, 약 55분, 바뀐 문장만 다시 합성). 번역을 고치면 다시 생성 (테스트가 오래된 음성을 잡아냄)
+- `js/voice.js` + `js/voice-manifest.js` + `assets/voice/ko-M1/*.mp4` — 카드 낭독(기본판 + 버림받은 지식만, Supertonic 3 M1, 오픈소스·로컬 생성). 더미별 묶음 파일을 문단마다 [파일, 시작초, 길이초]로 잘라 재생. 생성: `.venv-tts/bin/python -I tools/tts/generate_voice.py` (pip: supertonic, 네트워크: huggingface.co·us.aws.cdn.hf.co, 약 55분, 바뀐 문장만 다시 합성). 번역을 고치면 다시 생성 (테스트가 오래된 음성을 잡아냄)
 - `js/i18n.js` — 언어 설정(ko/en, `eh-oracle:lang`에 따로 저장), UI 문구, 한국어 이름(고대의 존재·장소·더미)
 - `data/encounters.ko.js` — 카드 텍스트 번역 (영문 원문 → 한국어, 비공식). 생성물, 직접 수정 금지
 - `data/i18n/source.en.json` + `data/i18n/ko/*.json` — 번역 원본/결과. `tools/i18n.mjs`(extract/check/build), `tools/i18n-normalize.mjs`(용어 통일·조사 교정)

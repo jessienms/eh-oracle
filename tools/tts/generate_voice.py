@@ -5,7 +5,7 @@
     .venv-tts/bin/python -I tools/tts/generate_voice.py --limit 20  # 시험
 
 결과
-- assets/voice/ko-M1/<더미>.m4a : 더미별로 문단 음성을 이어 붙인 파일 (claude.ai 페이지 파일 수 제한 때문에 묶음)
+- assets/voice/ko-M1/<더미>.mp4 : 더미별로 문단 음성을 이어 붙인 파일 (claude.ai 페이지 파일 수 제한 때문에 묶음)
 - js/voice-manifest.js : window.EH_VOICE = { id, files: [...], clips: { "<영문 원문>": [파일 번호, 시작초, 길이초, "<한국어 해시>"] } }
   한국어 해시로 번역이 바뀐 문장을 찾아낸다 (테스트에서 검사).
 - .cache/tts/ : 문장별 wav 캐시 (git 제외). 다시 실행하면 바뀐 문장만 새로 합성한다.
@@ -119,7 +119,7 @@ def main():
             if done % 50 == 0:
                 el = time.time() - started
                 print(f'{done}/{len(items)} ({synthesized} new) {el / 60:.1f} min', flush=True)
-        out = OUT_DIR / f'{file_slug(key)}.m4a'
+        out = OUT_DIR / f'{file_slug(key)}.mp4'  # m4a와 같은 형식(AAC in MP4). claude.ai 페이지는 .m4a 확장자를 제공하지 않음
         # AAC 32kbps 모노 24kHz (iOS 포함 모든 브라우저 재생). +faststart: 앞부분부터 바로 재생
         subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-',
                         '-ar', '24000', '-c:a', 'aac', '-b:a', '32k', '-movflags', '+faststart', str(out)],
