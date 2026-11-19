@@ -124,7 +124,18 @@
       }));
       if (errorText) parts.push(el('span', { className: 'err', textContent: errorText }));
     }
+    parts.push(el('button', { type: 'button', textContent: t('dl.check'), onclick: checkVoice }));
     box.replaceChildren(el('span', { className: 'label', textContent: t('dl.label') }), ...parts);
+  }
+
+  // 낭독 점검: 기기에서 어느 단계가 막히는지 화면에 보여준다
+  async function checkVoice() {
+    EHVoice.unlock(); // 탭 안에서 오디오를 깨운다
+    EHSfx.unlock();
+    showMessage(t('dl.checking'), []);
+    const steps = await EHVoice.diagnose();
+    const lines = steps.map((s) => `${s.ok ? '✓' : '✗'} ${s.name} — ${s.detail}`);
+    showMessage(`${t('dl.checkTitle')}\n\n${lines.join('\n')}`);
   }
 
   async function downloadVoice() {

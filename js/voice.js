@@ -13,7 +13,14 @@
   let ctx = null;
   let gain = null;
   let token = 0; // stop()마다 증가 → 이전 재생 순서를 취소
-  let current = null; // 지금 소리 내는 AudioBufferSourceNode
+  let current = null; // 지금 소리 내는 AudioBufferSourceNode (또는 대체 재생용 <audio>)
+  const errors = []; // 최근 오류 (점검 화면에 표시)
+  function note(where, e) {
+    const msg = `${where}: ${e?.name ?? ''} ${e?.message ?? e}`.trim();
+    errors.push(msg);
+    if (errors.length > 8) errors.shift();
+    console.warn('voice', msg);
+  }
 
   function readSetting() {
     try {
@@ -75,8 +82,19 @@
     if (blob) return blob.slice(clip.offset, clip.offset + clip.length).arrayBuffer();
     // 미리 받지 않았으면 그 문단만 범위 요청. 서버가 범위를 무시하면 통째로 받아 이번 세션 동안 기억
     const url = new URL(clip.file, root.location.href).href;
-    const res = await fetch(url, { headers: { Range: `bytes=${clip.offset}-${clip.offset + clip.length - 1}` } });
-    if (res.status === 206) return res.arrayBuffer();
+    try {
+      const res = await fetch(url, { headers: { Range: `bytes=${clip.offset}-${clip.offset + clip.length - 1}` } });
+      if (res.status === 206) return res.arrayBuffer();
+      if (res.ok) { // 범위를 무시하고 전체를 보냄
+        const whole = await res.blob();
+        memory.set(clip.file, whole);
+        return whole.slice(clip.offset, clip.offset + clip.length).arrayBuffer();
+      }
+      note('range', new Error(`HTTP ${res.status}`));
+    } catch (e) {
+      note('range', e); // 예: 다른 서버로 넘겨질 때 범위 요청이 막힘 → 일반 요청으로
+    }
+    const res = await fetch(url);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const whole = await res.blob();
     memory.set(clip.file, whole);
@@ -92,13 +110,34 @@
   }
 
   const decoded = new Map(); // 같은 문단을 다시 들을 때 (최근 몇 개만)
+  // 재생할 것: { buffer } (Web Audio) 또는 { blob } (디코드 실패 시 <audio>로 대체 재생)
   async function clipBuffer(clip) {
     const key = `${clip.file}@${clip.offset}`;
     if (decoded.has(key)) return decoded.get(key);
-    const buf = await decode(await clipBytes(clip));
-    decoded.set(key, buf);
+    const bytes = await clipBytes(clip);
+    let item;
+    try {
+      item = { buffer: await decode(bytes.slice(0)) };
+    } catch (e) {
+      note('decode', e);
+      item = { blob: new Blob([bytes], { type: 'audio/mpeg' }) };
+    }
+    decoded.set(key, item);
     if (decoded.size > 12) decoded.delete(decoded.keys().next().value);
-    return buf;
+    return item;
+  }
+
+  function playFallback(blob, my, onStart) { // 문단 하나가 독립 MP3라 그대로 재생 가능
+    return new Promise((resolve) => {
+      if (my !== token) return resolve();
+      const url = URL.createObjectURL(blob);
+      const a = new Audio(url);
+      const done = () => { URL.revokeObjectURL(url); if (current === a) current = null; resolve(); };
+      a.onended = done;
+      a.onerror = () => { note('fallback', a.error); done(); };
+      current = a;
+      a.play().then(onStart).catch((e) => { note('fallback.play', e); done(); });
+    });
   }
 
   function playBuffer(buf, my, onStart) {
@@ -154,12 +193,13 @@
       const c = audioContext();
       if (c.state !== 'running') { try { await c.resume(); } catch { /* ignore */ } }
       // 첫 문단부터 디코드를 미리 시작해 둔다
-      const buffers = clips.map((clip) => (clip ? clipBuffer(clip).catch((e) => { console.warn('voice', e); return null; }) : Promise.resolve(null)));
+      const buffers = clips.map((clip) => (clip ? clipBuffer(clip).catch((e) => { note('load', e); return null; }) : Promise.resolve(null)));
       for (let i = 0; i < clips.length; i++) {
-        const buf = await buffers[i];
+        const item = await buffers[i];
         if (my !== token) return;
-        if (!buf) continue;
-        await playBuffer(buf, my, () => onClipStart(i));
+        if (!item) continue;
+        if (item.buffer) await playBuffer(item.buffer, my, () => onClipStart(i));
+        else await playFallback(item.blob, my, () => onClipStart(i));
         if (my !== token) return;
         await new Promise((r) => setTimeout(r, 350)); // 문단 사이 숨
       }
@@ -168,9 +208,58 @@
     stop() {
       token++;
       if (current) {
-        try { current.onended = null; current.stop(); } catch { /* 이미 끝남 */ }
+        try {
+          current.onended = null;
+          if (current instanceof AudioBufferSourceNode) current.stop(); else current.pause();
+        } catch { /* 이미 끝남 */ }
         current = null;
       }
+    },
+
+    // ---- 점검: 단계마다 결과를 돌려준다 (기기에서 원인을 찾기 위해) ----
+    async diagnose() {
+      const out = [];
+      const add = (name, ok, detail) => out.push({ name, ok, detail });
+      add('설정', this.enabled, `낭독 ${setting}, Web Audio ${AC ? '있음' : '없음'}, 음성 목록 ${manifest ? manifest.files.length + '개 파일' : '없음'}`);
+      if (!AC || !manifest) return out;
+      const c = audioContext();
+      try { await c.resume(); } catch (e) { /* 아래 상태로 확인 */ }
+      add('오디오 깨우기', c.state === 'running', `상태 ${c.state}, ${c.sampleRate}Hz`);
+      try { // 삐 소리 0.3초
+        const o = c.createOscillator(); const g = c.createGain();
+        g.gain.value = 0.15; o.frequency.value = 660; o.connect(g).connect(c.destination);
+        o.start(); o.stop(c.currentTime + 0.3);
+        add('테스트 소리 (삐)', true, '들리면 Web Audio 정상');
+      } catch (e) { add('테스트 소리 (삐)', false, String(e)); }
+      const en = Object.keys(manifest.clips)[0];
+      const clip = this.clip(en);
+      let st;
+      try { st = await this.downloadStatus(); add('미리 받은 음성', st.complete, `${st.files}/${manifest.files.length}개 파일`); } catch (e) { add('미리 받은 음성', false, String(e)); }
+      const url = new URL(clip.file, root.location.href).href;
+      try {
+        const r = await fetch(url, { headers: { Range: `bytes=${clip.offset}-${clip.offset + clip.length - 1}` } });
+        const b = await r.arrayBuffer();
+        add('범위 요청', r.status === 206 || r.ok, `HTTP ${r.status}, ${b.byteLength} bytes`);
+      } catch (e) { add('범위 요청', false, `${e.name}: ${e.message}`); }
+      let bytes = null;
+      try {
+        bytes = await clipBytes(clip);
+        add('문단 음성 읽기', true, `${bytes.byteLength} bytes`);
+      } catch (e) { add('문단 음성 읽기', false, `${e.name}: ${e.message}`); }
+      if (bytes) {
+        try {
+          const buf = await decode(bytes.slice(0));
+          add('MP3 디코드', true, `${buf.duration.toFixed(1)}초, ${buf.sampleRate}Hz`);
+          await new Promise((r) => setTimeout(r, 400));
+          this.stop();
+          const my = token;
+          await Promise.race([playBuffer(buf, my, () => {}), new Promise((r) => setTimeout(r, 2500))]);
+          this.stop();
+          add('낭독 재생 (2.5초)', true, '첫 문단 앞부분이 들리면 정상');
+        } catch (e) { add('MP3 디코드', false, `${e?.name}: ${e?.message ?? e}`); }
+      }
+      if (errors.length) add('최근 오류', false, errors.join(' / '));
+      return out;
     },
 
     // ---- 미리 받기 ----
