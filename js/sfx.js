@@ -149,6 +149,11 @@
   }
 
   let ctx = null;
+  function makeContext() {
+    const c = new AC();
+    root.EHAudioSession?.onPlaybackSession(() => { c.suspend().then(() => c.resume()).catch(() => {}); });
+    return c;
+  }
   function readSetting() {
     try {
       const v = root.localStorage.getItem(KEY);
@@ -173,14 +178,14 @@
     unlock() {
       if (!this.enabled) return;
       root.EHAudioSession?.ensurePlayback(); // iOS 무음 스위치를 켜 둬도 들리게
-      ctx ??= new AC();
+      ctx ??= makeContext();
       if (ctx.state === 'suspended') ctx.resume().catch(() => {});
     },
     play(name) {
       if (!this.enabled || !SOUNDS[name]) return;
       root.EHAudioSession?.ensurePlayback();
       try {
-        ctx ??= new AC();
+        ctx ??= makeContext();
         if (ctx.state === 'suspended') ctx.resume().catch(() => {});
         render(ctx, name);
       } catch { /* 소리는 없어도 진행 */ }

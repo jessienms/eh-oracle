@@ -34,6 +34,7 @@
   function audioContext() {
     if (!ctx) {
       ctx = new AC();
+      root.EHAudioSession?.onPlaybackSession(() => { ctx.suspend().then(() => ctx.resume()).catch(() => {}); });
       gain = ctx.createGain();
       gain.gain.value = 1;
       gain.connect(ctx.destination);
@@ -226,6 +227,8 @@
       const c = audioContext();
       try { await c.resume(); } catch (e) { /* 아래 상태로 확인 */ }
       add('오디오 깨우기', c.state === 'running', `상태 ${c.state}, ${c.sampleRate}Hz`);
+      const ses = root.EHAudioSession?.status();
+      if (ses) add('오디오 세션', ses.keeper !== '멈춤', `audioSession ${ses.type}, 무음 유지 재생 ${ses.keeper}${ses.error ? ', 오류 ' + ses.error : ''}`);
       try { // 삐 소리 0.3초
         const o = c.createOscillator(); const g = c.createGain();
         g.gain.value = 0.15; o.frequency.value = 660; o.connect(g).connect(c.destination);
