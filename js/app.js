@@ -38,7 +38,9 @@
   function applyStaticText() {
     for (const node of document.querySelectorAll('[data-i18n]')) node.textContent = t(node.dataset.i18n);
     for (const node of document.querySelectorAll('[data-i18n-aria]')) node.setAttribute('aria-label', t(node.dataset.i18nAria, { n: '' }).trim());
-    for (const b of document.querySelectorAll('.lang-switch button')) b.setAttribute('aria-checked', String(b.dataset.lang === I.lang));
+    for (const b of document.querySelectorAll('.lang-switch button[data-lang]')) b.setAttribute('aria-checked', String(b.dataset.lang === I.lang));
+    for (const b of document.querySelectorAll('.lang-switch button[data-voice]')) b.setAttribute('aria-checked', String(b.dataset.voice === EHVoice.setting));
+    $('voice-switch').hidden = !EHVoice.available;
   }
 
   function showScreen(id) {
@@ -90,8 +92,11 @@
     showScreen('start-screen');
   }
 
-  for (const b of document.querySelectorAll('.lang-switch button')) {
+  for (const b of document.querySelectorAll('.lang-switch button[data-lang]')) {
     b.onclick = () => { I.setLang(b.dataset.lang); showStart(); b.focus(); };
+  }
+  for (const b of document.querySelectorAll('.lang-switch button[data-voice]')) {
+    b.onclick = () => { EHVoice.set(b.dataset.voice); EHVoice.unlock(); applyStaticText(); b.focus(); };
   }
 
   $('continue-game').onclick = () => {
@@ -185,6 +190,7 @@
   }
 
   $('go-home').onclick = () => {
+    EHVoice.stop();
     save();
     game = null;
     closeOverlay('encounter-overlay');
@@ -301,6 +307,7 @@
   }
 
   function onDeckClick(deck) {
+    EHVoice.unlock();
     if (game.current && !game.current.finished) { renderEncounter(); return; }
     showPast = false;
     if (deck.def.type === 'spaces') {
@@ -378,7 +385,7 @@
     finishReveal();
     const box = $('encounter');
     const enc = game?.current;
-    if (!enc && !pendingDeck) { showOriginal = false; closeOverlay('encounter-overlay'); return; }
+    if (!enc && !pendingDeck) { showOriginal = false; EHVoice.stop(); closeOverlay('encounter-overlay'); return; }
 
     if (!enc) {
       // 칸 선택 단계
@@ -460,7 +467,7 @@
     );
     openOverlay('encounter-overlay');
     box.querySelector('.card-body').scrollTop = 0;
-    if (revealNext) startReveal(box, revealNext, window.EH_CARD_BACKS?.[cardBackKey(enc.deckKey)]);
+    if (revealNext) startReveal(box, revealNext, window.EH_CARD_BACKS?.[cardBackKey(enc.deckKey)], current.texts);
     revealNext = null;
   }
 
@@ -489,10 +496,30 @@
     return units;
   }
 
-  function startReveal(box, mode, back) {
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    const units = [...box.querySelectorAll('.card-text.fresh')].flatMap(splitIntoUnits);
+  function startReveal(box, mode, back, texts = []) {
+    const paragraphs = [...box.querySelectorAll('.card-text.fresh')];
+    const clips = EHVoice.enabled ? texts.map((en) => EHVoice.clip(en)) : [];
     const flip = mode === 'flip' && back;
+    const delay = flip ? FLIP_MS : 120;
+    if (clips.some(Boolean)) setTimeout(() => startVoice(clips), window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : delay);
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+
+    // 문단별 일정: { units, start, dur }. 음성이 있으면 그 길이에 맞추고, 없으면 읽는 속도로
+    const rate = READ_RATE[I.lang] ?? READ_RATE.ko;
+    let t = performance.now() + delay;
+    const plan = paragraphs.map((p, i) => {
+      const units = splitIntoUnits(p);
+      const dur = clips[i] ? clips[i].dur * 1000 : (units.length / rate) * 1000;
+      const item = { units, start: t, dur, shown: 0 };
+      t += dur + (clips[i] ? 500 : 0);
+      return item;
+    });
+    voiceSync = (i) => { // 음성이 실제로 시작된 시각에 맞춰 뒤 문단 일정을 다시 잡는다
+      if (!plan[i]) return;
+      const shift = performance.now() - plan[i].start;
+      for (let k = i; k < plan.length; k++) plan[k].start += shift;
+    };
+
     box.classList.add('revealing');
     if (flip) {
       box.style.setProperty('--flip-back', `url("${back}")`);
@@ -500,26 +527,28 @@
       void box.offsetWidth; // 애니메이션 다시 시작
       box.classList.add('flipping');
     }
-    const rate = READ_RATE[I.lang] ?? READ_RATE.ko;
-    const startAt = performance.now() + (flip ? FLIP_MS : 120);
-    let shown = 0;
     let raf = 0;
 
     const finish = () => {
       cancelAnimationFrame(raf);
-      for (const u of units) u.classList.add('on');
+      for (const p of plan) for (const u of p.units) u.classList.add('on');
       box.classList.remove('revealing', 'flipping');
       box.removeEventListener('click', skip, true);
       document.removeEventListener('keydown', onKey, true);
       if (currentReveal === controller) currentReveal = null;
+      voiceSync = null;
       box.querySelector('.card-foot button:not(.btn-quiet)')?.focus();
     };
-    const skip = (e) => { e.stopPropagation(); e.preventDefault(); finish(); };
+    const skip = (e) => { e.stopPropagation(); e.preventDefault(); finish(); }; // 글자만 바로 보이고 낭독은 계속
     const onKey = (e) => { if (e.key !== 'Escape') { e.preventDefault(); finish(); } };
     const tick = (now) => {
-      const n = Math.min(units.length, Math.max(0, Math.floor(((now - startAt) / 1000) * rate)));
-      while (shown < n) units[shown++].classList.add('on');
-      if (shown >= units.length && now >= startAt) finish();
+      let done = true;
+      for (const p of plan) {
+        const n = Math.min(p.units.length, Math.max(0, Math.ceil(((now - p.start) / p.dur) * p.units.length)));
+        while (p.shown < n) p.units[p.shown++].classList.add('on');
+        if (p.shown < p.units.length) done = false;
+      }
+      if (done) finish();
       else raf = requestAnimationFrame(tick);
     };
     const controller = { finish };
@@ -529,13 +558,19 @@
     raf = requestAnimationFrame(tick);
   }
 
+  // 낭독: 새 문단이 나올 때만. 취소·뒤로·닫기·다음 문단이면 멈춘다
+  let voiceSync = null;
+  function startVoice(clips) {
+    EHVoice.play(clips, (i) => voiceSync?.(i));
+  }
+
   function finishReveal() {
     currentReveal?.finish();
   }
 
   function backButton(enc) {
     return enc.canGoBack
-      ? el('button', { type: 'button', className: 'btn btn-quiet back', textContent: `← ${t('card.back')}`, onclick: () => { game.back(); update(); } })
+      ? el('button', { type: 'button', className: 'btn btn-quiet back', textContent: `← ${t('card.back')}`, onclick: () => { EHVoice.stop(); game.back(); update(); } })
       : el('span');
   }
 
@@ -549,6 +584,7 @@
   }
 
   function choose(index) {
+    EHVoice.stop();
     revealNext = 'text';
     game.choose(index);
     update();

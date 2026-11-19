@@ -1,2 +1,4 @@
 dist/
 data/i18n/chunks/
+.cache/
+.venv-tts/

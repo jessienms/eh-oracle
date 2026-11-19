@@ -230,3 +230,28 @@ test('cancel puts the card back on top of the deck and leaves no history', () =>
   assert.deepStrictEqual(deck.discardPile.map((c) => c.uid), before.discard);
   assert.strictEqual(game.start('general', 'Sea').card, enc.card); // 같은 카드가 다시 나옴
 });
+
+test('voice manifest covers every base + Forsaken Lore card text with the current translation', () => {
+  const crypto = require('node:crypto');
+  const ctx = { window: {} };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../js/voice-manifest.js'), 'utf8'), ctx);
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../data/encounters.ko.js'), 'utf8'), ctx);
+  const voice = ctx.window.EH_VOICE;
+  const ko = ctx.window.EH_KO;
+  for (const f of voice.files) assert.ok(fs.existsSync(path.join(__dirname, '..', f)), f);
+  const sets = new Set(['Eldritch Horror', 'Forsaken Lore']);
+  const texts = new Set();
+  const walk = (n) => { if (!n) return; n.text.forEach((t) => texts.add(t)); (n.choices ?? []).forEach((c) => walk(c.next)); };
+  for (const def of Object.values(data.decks)) for (const card of def.cards) {
+    if (!sets.has(card.set)) continue;
+    if (def.type === 'spaces') def.spaces.forEach((s) => walk(card.spaces[s])); else walk(card);
+  }
+  const missing = [...texts].filter((t) => !voice.clips[t]);
+  assert.strictEqual(missing.length, 0, `no voice for ${missing.length} texts, e.g. ${missing[0]}`);
+  const stale = [...texts].filter((t) => voice.clips[t][3] !== crypto.createHash('sha1').update(ko[t]).digest('hex').slice(0, 8));
+  assert.strictEqual(stale.length, 0, `voice is older than the translation for ${stale.length} texts — run tools/tts/generate_voice.py`);
+  for (const t of texts) {
+    const [file, start, dur] = voice.clips[t];
+    assert.ok(voice.files[file] && start >= 0 && dur > 0.2, t);
+  }
+});

@@ -289,6 +289,7 @@
     .message .row { display: flex; justify-content: flex-end; gap: 8px; }
 
     /* 언어 전환 */
+    #voice-switch { margin-top: 8px; }
     .lang-switch { display: flex; align-items: center; gap: 4px; margin-top: 18px; font-size: 12px; color: var(--ink-dim); }
     .lang-switch span { margin-right: 6px; letter-spacing: .08em; }
     .lang-switch button { border: 1px solid #2c3c40; background: transparent; color: var(--ink-dim); border-radius: 999px; padding: 4px 12px; font-size: 13px; }
@@ -313,6 +314,11 @@
       <span id="lang-label" data-i18n="start.lang"></span>
       <button type="button" role="radio" data-lang="ko">한국어</button>
       <button type="button" role="radio" data-lang="en">English</button>
+    </div>
+    <div class="lang-switch" id="voice-switch" role="radiogroup" aria-labelledby="voice-label" hidden>
+      <span id="voice-label" data-i18n="start.voice"></span>
+      <button type="button" role="radio" data-voice="off" data-i18n="voice.off"></button>
+      <button type="button" role="radio" data-voice="ko-M1" data-i18n="voice.ko"></button>
     </div>
   </section>
 
@@ -369,6 +375,8 @@
   <script src="js/i18n.js"></script>
   <script src="js/skill-icons.js"></script>
   <script src="js/card-backs.js"></script>
+  <script src="js/voice-manifest.js"></script>
+  <script src="js/voice.js"></script>
   <script src="js/engine.js"></script>
   <script src="js/storage.js"></script>
   <script src="js/app.js"></script>

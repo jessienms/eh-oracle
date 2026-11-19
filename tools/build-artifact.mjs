@@ -32,3 +32,13 @@ const outFile = path.join(root, 'dist', 'eh-oracle.html');
 fs.mkdirSync(path.dirname(outFile), { recursive: true });
 fs.writeFileSync(outFile, `${headParts.join('\n')}\n${inlined.trim()}\n`);
 console.log(`${path.relative(root, outFile)} (${(fs.statSync(outFile).size / 1024 / 1024).toFixed(2)} MB)`);
+
+// 낭독 음성은 페이지에 넣지 않고 따로 게시한다 (Artifact files). 게시할 목록을 남긴다
+const voiceFile = path.join(root, 'js/voice-manifest.js');
+if (fs.existsSync(voiceFile)) {
+  const m = fs.readFileSync(voiceFile, 'utf8').match(/window\.EH_VOICE = (.*);\s*$/s);
+  const files = JSON.parse(m[1]).files;
+  fs.writeFileSync(path.join(root, 'dist', 'artifact-files.json'), JSON.stringify(Object.fromEntries(files.map((f) => [f, f])), null, 1));
+  const mb = files.reduce((n, f) => n + fs.statSync(path.join(root, f)).size, 0) / 1024 / 1024;
+  console.log(`voice: ${files.length} files, ${mb.toFixed(1)} MB → dist/artifact-files.json (publish as Artifact files)`);
+}
