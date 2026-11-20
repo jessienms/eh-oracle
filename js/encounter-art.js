@@ -274,5 +274,8 @@ window.EH_ART = {
 "research:Yig|Forsaken Lore|9#Wilderness": "assets/encounter-art/d0abccdd0c6c.webp",
 "research:Yig|Forsaken Lore|9#Sea": "assets/encounter-art/bf4dc09bf4b3.webp",
 "research:Yig|Forsaken Lore|10#City": "assets/encounter-art/f746547f0057.webp",
-"research:Yig|Forsaken Lore|10#Wilderness": "assets/encounter-art/e5ad612e46b3.webp"
+"research:Yig|Forsaken Lore|10#Wilderness": "assets/encounter-art/e5ad612e46b3.webp",
+"research:Yig|Forsaken Lore|10#Sea": "assets/encounter-art/75f584634a3a.webp",
+"research:Yig|Forsaken Lore|11#City": "assets/encounter-art/7b952b6b3a02.webp",
+"research:Yig|Forsaken Lore|11#Wilderness": "assets/encounter-art/b9de8708f403.webp"
 };
