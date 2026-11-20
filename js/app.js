@@ -562,13 +562,32 @@
   }
 
   // 장면 삽화: 그림이 있는 카드만 (js/encounter-art.js, 키 = 카드 uid#칸 또는 카드 uid). 없으면 지금처럼 글만
+  // 항목 = 파일 경로(로컬) 또는 [묶음 파일, 바이트 위치, 길이] (게시본: Artifact 파일 수 제한 때문에 빌드가 묶음으로 합침)
   function cardArt(enc) {
     const src = window.EH_ART?.[enc.space ? `${enc.card.uid}#${enc.space}` : enc.card.uid];
     if (!src) return null;
-    const fig = el('figure', { className: 'card-art' }, [
-      el('img', { src, alt: '', decoding: 'async', onerror: () => fig.remove() }),
-    ]);
+    const img = el('img', { alt: '', decoding: 'async', onerror: () => fig.remove() });
+    const fig = el('figure', { className: 'card-art' }, [img]);
+    if (typeof src === 'string') img.src = src;
+    else artUrl(src).then((url) => { img.src = url; }, () => fig.remove());
     return fig;
+  }
+
+  const artPacks = new Map(); // 묶음 파일 → Promise<Blob> (세션 동안 기억)
+  const artUrls = new Map(); // "파일:위치" → object URL
+  function artUrl([pack, offset, length]) {
+    const id = `${pack}:${offset}`;
+    if (artUrls.has(id)) return Promise.resolve(artUrls.get(id));
+    if (!artPacks.has(pack)) {
+      const p = fetch(pack).then((r) => { if (!r.ok) throw new Error(r.status); return r.blob(); });
+      p.catch(() => artPacks.delete(pack));
+      artPacks.set(pack, p);
+    }
+    return artPacks.get(pack).then((blob) => {
+      const url = URL.createObjectURL(blob.slice(offset, offset + length, 'image/webp'));
+      artUrls.set(id, url);
+      return url;
+    });
   }
 
   // ---------------- 등장 연출 ----------------
