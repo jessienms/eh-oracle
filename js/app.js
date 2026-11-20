@@ -643,13 +643,17 @@
     if (flip) {
       box.style.setProperty('--flip-back', `url("${back}")`);
       box.classList.remove('flipping');
+      box.classList.add('folded'); // 세로로 긴 화면: 카드 비율로 뒤집힌 뒤 펼쳐진다 (CSS가 그 화면에서만 적용)
       void box.offsetWidth; // 애니메이션 다시 시작
       box.classList.add('flipping');
     }
     let raf = 0;
+    const unfold = setTimeout(() => box.classList.remove('folded'), flip ? FLIP_MS : 0);
 
     const finish = () => {
       cancelAnimationFrame(raf);
+      clearTimeout(unfold);
+      box.classList.remove('folded');
       for (const p of plan) for (const u of p.units) u.classList.add('on');
       box.classList.remove('revealing', 'flipping');
       box.removeEventListener('click', skip, true);

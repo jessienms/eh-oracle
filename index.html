@@ -5,6 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>EH 조우 오라클</title>
   <meta name="claude:viewport-fit-sides" content="cover">
+  <!-- 웹앱 설치(홈 화면/Dock/시작 메뉴에 추가). Artifact 빌드는 이 부분을 넣지 않는다 -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0d1619">
+  <link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="EH 오라클">
+  <script>
+    // 오프라인 저장(sw.js): HTTPS/localhost에서만. file://로 열거나 Artifact 안에서는 등록하지 않음
+    if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && window.isSecureContext) {
+      addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch((e) => console.warn('sw', e)));
+    }
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=Crimson+Pro:ital,wght@0,400;0,600;1,400&family=IBM+Plex+Sans+KR:wght@400;500;700&family=Nanum+Myeongjo:wght@700;800&display=swap">
@@ -53,7 +68,9 @@
 
     .screen {
       height: 100%; box-sizing: border-box; max-width: 1080px; margin: 0 auto;
-      display: flex; flex-direction: column; gap: 12px; padding-block: 14px;
+      display: flex; flex-direction: column; gap: 12px;
+      /* 웹앱(홈 화면) 실행 시 상태 표시줄·홈 표시줄 아래로 그려지므로 그만큼 비운다 */
+      padding-top: max(14px, env(safe-area-inset-top, 0px)); padding-bottom: max(14px, env(safe-area-inset-bottom, 0px));
       padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
     }
 
@@ -233,6 +250,20 @@
     .card-art img { display: block; width: 100%; aspect-ratio: 640 / 448; max-height: 38cqh; object-fit: cover; background: #c9bfa4; }
     /* 폰(좁은 화면): 그림 높이를 줄여 본문·선택 버튼 자리를 남긴다 (가로로 잘라 보여줌) */
     @container (max-width: 560px) { .card-art img { max-height: 20cqh; object-position: 50% 45%; } }
+    /* 세로로 긴 화면(폰 세로): 카드 비율로 뒤집힌 뒤(.folded) 아래로 펼쳐져 남는 높이를 쓴다 (최대 1:2, 카드마다 같은 높이).
+       펼쳐지면서 잘려 있던 삽화의 위아래도 함께 드러나 원본 비율 그대로 보인다. 데스크톱·가로 화면은 카드 비율 그대로 */
+    @container (max-aspect-ratio: 56/95) {
+      .card-face {
+        height: min(100cqh, calc(var(--card-w) * 2)); min-height: 0;
+        transition: height .45s cubic-bezier(.2,.7,.2,1);
+      }
+      .card-art img {
+        max-height: calc((var(--card-w) - 14px) * 448 / 640); /* 그림 폭(카드 폭 - 안쪽 테두리)의 원본 비율 높이 = 자르지 않음 */
+        transition: max-height .45s cubic-bezier(.2,.7,.2,1);
+      }
+      .card-face.folded { height: calc(var(--card-w) * 87 / 56); transition: none; }
+      .card-face.folded .card-art img { max-height: 20cqh; transition: none; }
+    }
     .card-text { font-family: var(--f-card); font-size: 18px; line-height: 1.45; margin: 0 0 10px; }
     .card-text:last-child { margin-bottom: 0; }
     .trail { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0 0 10px; font-size: 12px; color: var(--bone-dim); }

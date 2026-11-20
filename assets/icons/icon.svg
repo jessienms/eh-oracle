@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- 앱 아이콘: 심해색 바탕 + 놋쇠 고리 + 감시하는 눈. 가장자리까지 바탕을 채워 maskable(가운데 80% 안전 영역)로도 쓴다 -->
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="45%" r="70%">
+      <stop offset="0" stop-color="#1f3a40"/>
+      <stop offset=".6" stop-color="#142227"/>
+      <stop offset="1" stop-color="#0a1215"/>
+    </radialGradient>
+    <linearGradient id="brass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e2c27a"/>
+      <stop offset="1" stop-color="#9c7e3f"/>
+    </linearGradient>
+    <radialGradient id="iris" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#7fb8a4"/>
+      <stop offset=".7" stop-color="#2c6a6a"/>
+      <stop offset="1" stop-color="#173c3e"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <circle cx="256" cy="256" r="168" fill="none" stroke="url(#brass)" stroke-width="12"/>
+  <circle cx="256" cy="256" r="146" fill="none" stroke="#c4a15a" stroke-opacity=".45" stroke-width="3"/>
+  <g stroke="#c4a15a" stroke-width="10" stroke-linecap="round">
+    <line x1="256" y1="64" x2="256" y2="96"/><line x1="256" y1="416" x2="256" y2="448"/>
+    <line x1="64" y1="256" x2="96" y2="256"/><line x1="416" y1="256" x2="448" y2="256"/>
+    <line x1="120" y1="120" x2="142" y2="142"/><line x1="370" y1="370" x2="392" y2="392"/>
+    <line x1="392" y1="120" x2="370" y2="142"/><line x1="142" y1="370" x2="120" y2="392"/>
+  </g>
+  <path d="M136 256 Q256 150 376 256 Q256 362 136 256 Z" fill="#ece5d3" stroke="url(#brass)" stroke-width="10" stroke-linejoin="round"/>
+  <circle cx="256" cy="256" r="50" fill="url(#iris)"/>
+  <ellipse cx="256" cy="256" rx="11" ry="42" fill="#0a1215"/>
+  <circle cx="239" cy="239" r="8" fill="#ece5d3" fill-opacity=".8"/>
+</svg>
