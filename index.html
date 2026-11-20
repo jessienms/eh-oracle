@@ -246,7 +246,11 @@
     .card-head .loc { font-family: var(--f-ui); font-size: 13px; color: var(--bone-dim); }
     .card-body { padding: 12px 22px; overflow-y: auto; min-height: 0; flex: 1 1 auto; }
     /* 장면 삽화 (있는 카드만, js/encounter-art.js): 본문 맨 위, 카드 안쪽 테두리까지 꽉 채움. 본문과 함께 스크롤 */
-    .card-art { margin: -12px -15px 12px; border-bottom: 1px solid #cfc5ab; }
+    .card-art { position: relative; margin: -12px -15px 12px; border-bottom: 1px solid #cfc5ab; }
+    /* 결과 문단 삽화로 바뀔 때: 이전 그림을 아래에 깔고 새 그림이 서서히 나타난다 */
+    .card-art img.art-prev { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; aspect-ratio: auto; }
+    .card-art img.art-in { position: relative; opacity: 0; transition: opacity .35s ease; }
+    .card-art img.art-in.shown { opacity: 1; }
     .card-art img { display: block; width: 100%; aspect-ratio: 640 / 448; max-height: 38cqh; object-fit: cover; background: #c9bfa4; }
     /* 폰(좁은 화면): 그림 높이를 줄여 본문·선택 버튼 자리를 남긴다 (가로로 잘라 보여줌) */
     @container (max-width: 560px) { .card-art img { max-height: 20cqh; object-position: 50% 45%; } }

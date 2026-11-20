@@ -257,20 +257,47 @@ test('voice manifest covers every base + Forsaken Lore card text with the curren
   }
 });
 
+// 삽화 키 → 그 노드: 장면 키(카드 uid#칸 / 카드 uid) + 결과 문단이면 "@선택 경로"(enc.path를 '.'로 이은 것)
+const sceneRoots = new Map();
+for (const deck of Object.values(data.decks)) {
+  for (const c of deck.cards) {
+    if (c.spaces) for (const [s, node] of Object.entries(c.spaces)) sceneRoots.set(`${c.uid}#${s}`, node);
+    else sceneRoots.set(c.uid, c);
+  }
+}
+function artNode(key) {
+  const [scene, p] = key.split('@');
+  let node = sceneRoots.get(scene);
+  if (!node || p === undefined) return { scene, node };
+  for (const i of p.split('.')) {
+    if (!/^\d+$/.test(i)) return { scene, node: null };
+    node = node?.choices?.[Number(i)]?.next ?? null;
+  }
+  return { scene, node };
+}
+
 test('encounter art manifest points at real cards and existing files', () => {
   const file = path.join(__dirname, '../js/encounter-art.js');
   if (!fs.existsSync(file)) return;
   const ctx = { window: {} };
   vm.runInNewContext(fs.readFileSync(file, 'utf8'), ctx);
-  const keys = new Set();
-  for (const deck of Object.values(data.decks)) {
-    for (const c of deck.cards) {
-      if (c.spaces) for (const s of Object.keys(c.spaces)) keys.add(`${c.uid}#${s}`);
-      else keys.add(c.uid);
-    }
-  }
   for (const [k, f] of Object.entries(ctx.window.EH_ART)) {
-    assert.ok(keys.has(k), `unknown art key ${k}`);
+    const { scene, node } = artNode(k);
+    assert.ok(sceneRoots.has(scene), `unknown art key ${k}`);
+    assert.ok(node?.text?.length, `art key ${k} does not point at a node with text`);
+    if (k.includes('@')) assert.ok(ctx.window.EH_ART[scene], `result art ${k} has no scene art ${scene}`);
     assert.ok(fs.existsSync(path.join(__dirname, '..', f)), `missing art file ${f}`);
+  }
+});
+
+test('scene prompts: result keys point at result paragraphs with text', () => {
+  const prompts = JSON.parse(fs.readFileSync(path.join(__dirname, '../tools/images/prompts.json'), 'utf8'));
+  for (const [k, v] of Object.entries(prompts)) {
+    const { scene, node } = artNode(k);
+    assert.ok(sceneRoots.has(scene), `unknown prompt key ${k}`);
+    assert.ok(node?.text?.length, `prompt key ${k} does not point at a node with text`);
+    if (k.includes('@')) assert.ok(prompts[scene], `result prompt ${k} has no scene prompt ${scene}`);
+    const text = typeof v === 'string' ? v : v.prompt;
+    assert.ok(typeof text === 'string' && text.length > 20, `bad prompt ${k}`);
   }
 });

@@ -394,6 +394,7 @@
     showPast = false;
     showOriginal = false;
     revealNext = 'flip';
+    shownArt = null; // 새 카드는 뒤집기 연출로 등장 (그림 crossfade 없음)
     EHVoice.unlock(); // 칸 선택 버튼도 탭이므로 여기서 오디오를 깨운다
     game.start(deckKey, space);
     EHSfx.play(entranceSound(deckKey));
@@ -561,15 +562,40 @@
     revealNext = null;
   }
 
-  // 장면 삽화: 그림이 있는 카드만 (js/encounter-art.js, 키 = 카드 uid#칸 또는 카드 uid). 없으면 지금처럼 글만
+  // 장면 삽화: 그림이 있는 카드만 (js/encounter-art.js). 없으면 지금처럼 글만
+  // 키 = 장면 키(카드 uid#칸 또는 카드 uid) + 결과 문단이면 "@선택 경로"(enc.path를 '.'로 이은 것, 예: …|5@1.0).
+  // 지금 경로의 그림이 없으면 경로를 한 단계씩 줄여 가장 가까운 조상 그림, 끝으로 첫 장면 그림을 쓴다.
   // 항목 = 파일 경로(로컬) 또는 [묶음 파일, 바이트 위치, 길이] (게시본: Artifact 파일 수 제한 때문에 빌드가 묶음으로 합침)
+  function artKey(enc) {
+    const base = enc.space ? `${enc.card.uid}#${enc.space}` : enc.card.uid;
+    const art = window.EH_ART ?? {};
+    for (let n = enc.path.length; n > 0; n--) {
+      const key = `${base}@${enc.path.slice(0, n).join('.')}`;
+      if (art[key]) return { scene: base, key };
+    }
+    return art[base] ? { scene: base, key: base } : null;
+  }
+
+  let shownArt = null; // 지금 카드에 보이는 그림 { scene, key, url } — 같은 조우에서 그림이 바뀔 때만 crossfade
   function cardArt(enc) {
-    const src = window.EH_ART?.[enc.space ? `${enc.card.uid}#${enc.space}` : enc.card.uid];
-    if (!src) return null;
-    const img = el('img', { alt: '', decoding: 'async', onerror: () => fig.remove() });
-    const fig = el('figure', { className: 'card-art' }, [img]);
-    if (typeof src === 'string') img.src = src;
-    else artUrl(src).then((url) => { img.src = url; }, () => fig.remove());
+    const found = artKey(enc);
+    if (!found) { shownArt = null; return null; }
+    const src = window.EH_ART[found.key];
+    const prev = shownArt?.scene === found.scene && shownArt.key !== found.key && shownArt.url ? shownArt.url : null;
+    const fade = prev && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const mine = { ...found, url: null };
+    shownArt = mine;
+    const img = el('img', { alt: '', decoding: 'async', className: fade ? 'art-in' : '', onerror: () => fig.remove() });
+    const fig = el('figure', { className: 'card-art' }, [fade ? el('img', { alt: '', className: 'art-prev', src: prev }) : null, img]);
+    if (fade) {
+      img.addEventListener('load', () => {
+        requestAnimationFrame(() => img.classList.add('shown'));
+        setTimeout(() => fig.querySelector('.art-prev')?.remove(), 400);
+      }, { once: true });
+    }
+    const show = (url) => { mine.url = url; img.src = url; };
+    if (typeof src === 'string') show(src);
+    else artUrl(src).then(show, () => fig.remove());
     return fig;
   }
 
