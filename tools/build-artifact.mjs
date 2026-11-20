@@ -38,7 +38,7 @@ const artPackFiles = [];
   for (const [deck, items] of Object.entries(byDeck)) {
     const slug = deck.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     for (let i = 0; i < items.length; i += ART_PACK_SIZE) {
-      const name = `assets/art-packs/${slug}-${i / ART_PACK_SIZE + 1}.bin`;
+      const name = `assets/art-packs/${slug}-${i / ART_PACK_SIZE + 1}.webp`; // 서빙 가능한 형식이어야 해서 .webp (내용은 WebP 여러 장을 이어 붙인 것)
       const bufs = [];
       let pos = 0;
       for (const [k, f] of items.slice(i, i + ART_PACK_SIZE)) {
@@ -74,8 +74,8 @@ const filesOf = (manifest, re, pick) => {
   return pick(JSON.parse(fs.readFileSync(f, 'utf8').match(re)[1]));
 };
 const voice = filesOf('js/voice-manifest.js', /window\.EH_VOICE = (.*);\s*$/s, (m) => m.files);
-const art = Object.fromEntries(artPackFiles.map((f) => [f, { from: `dist/art-packs/${path.basename(f)}`, contentType: 'application/octet-stream' }]));
+const art = Object.fromEntries(artPackFiles.map((f) => [f, `dist/art-packs/${path.basename(f)}`]));
 fs.writeFileSync(path.join(root, 'dist', 'artifact-files.json'), JSON.stringify({ ...Object.fromEntries(voice.map((f) => [f, f])), ...art }, null, 1));
 fs.writeFileSync(path.join(root, 'dist', 'artifact-files-art.json'), JSON.stringify(art, null, 1));
 const mb = (fs_) => (fs_.reduce((n, f) => n + fs.statSync(path.join(root, f)).size, 0) / 1024 / 1024).toFixed(1);
-console.log(`voice: ${voice.length} files, ${mb(voice)} MB; art: ${Object.keys(artSrc).length} images in ${artPackFiles.length} packs, ${mb(Object.values(art).map((a) => a.from))} MB → dist/artifact-files.json (art only: artifact-files-art.json)`);
+console.log(`voice: ${voice.length} files, ${mb(voice)} MB; art: ${Object.keys(artSrc).length} images in ${artPackFiles.length} packs, ${mb(Object.values(art))} MB → dist/artifact-files.json (art only: artifact-files-art.json)`);

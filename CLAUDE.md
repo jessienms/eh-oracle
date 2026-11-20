@@ -62,6 +62,6 @@
 ## 배포 (claude.ai Artifact)
 - 주소: https://claude.ai/artifact/7HV7ngoik5dH6jNgUta7iK (비공개)
 - `npm run build` → `dist/eh-oracle.html` (index.html + 스크립트 + 데이터를 한 파일로, dist/는 git 제외) → Artifact 도구로 같은 파일 경로를 다시 게시하면 같은 주소가 갱신된다.
-- 장면 삽화도 페이지에 넣지 않고 Artifact `files`로 게시. 한 버전은 파일 512개까지라 빌드가 더미별 24장씩 묶음(`dist/art-packs/*.bin` → 게시 경로 `assets/art-packs/`)으로 합치고, 게시본 매니페스트는 `[묶음, 바이트 위치, 길이]`(app.js가 묶음을 받아 잘라 표시; 로컬 index.html은 낱장). 목록: `dist/artifact-files-art.json` (그림만 바꿨을 때는 이 목록만 올리면 됨).
+- 장면 삽화도 페이지에 넣지 않고 Artifact `files`로 게시. 한 버전은 파일 512개까지라 빌드가 더미별 24장씩 묶음(`dist/art-packs/*.webp`, WebP를 이어 붙인 것 → 게시 경로 `assets/art-packs/`)으로 합치고, 게시본 매니페스트는 `[묶음, 바이트 위치, 길이]`(app.js가 묶음을 받아 잘라 표시; 로컬 index.html은 낱장). 목록: `dist/artifact-files-art.json` (그림만 바꿨을 때는 이 목록만 올리면 됨).
 - 낭독 음성은 페이지에 넣지 않고 Artifact `files`로 따로 게시 (`dist/artifact-files.json` 목록, 15개·약 66MB, .mp3). 한 번 게시는 64MB까지라 두 번에 나눠 올린다. 음성을 바꿨을 때만 함께 다시 게시하면 된다 (빠뜨린 파일은 이전 버전 것이 유지됨).
 - Artifact 안에서는 `confirm()`/`alert()`가 동작하지 않는다 → 화면 안 확인 상자(`askConfirm`/`showMessage`)만 쓴다.
