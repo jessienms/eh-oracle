@@ -42,6 +42,7 @@
     for (const b of document.querySelectorAll('.lang-switch button[data-voice]')) b.setAttribute('aria-checked', String(b.dataset.voice === EHVoice.setting));
     $('voice-switch').hidden = !EHVoice.available;
     renderVoiceDownload();
+    renderArtDownload();
     for (const b of document.querySelectorAll('.lang-switch button[data-sfx]')) b.setAttribute('aria-checked', String(b.dataset.sfx === EHSfx.setting));
     $('sfx-switch').hidden = !EHSfx.available;
   }
@@ -174,6 +175,98 @@
 
   function deleteVoice() {
     askConfirm(t('dl.deleteAsk'), async () => { await EHVoice.clearDownloads(); renderVoiceDownload(); }, t('dl.delete'));
+  }
+
+  // ---------------- 그림 미리 받기 ----------------
+  // 장면 삽화 전체(낱장 파일)를 서비스 워커의 그림 저장소(Cache API)에 미리 넣는다 → 사이트가 내려가거나 오프라인이어도 그림이 나옴.
+  // 서비스 워커가 그림을 '저장본 우선'으로 읽으므로 따로 읽는 코드가 없다. 웹앱 주소(HTTPS)에서만 (Artifact 게시본은 그림이 묶음이라 해당 없음)
+  const ART_CACHE = 'eh-assets-v1'; // sw.js의 ASSETS와 같아야 한다 (테스트가 확인)
+  const ART_PARALLEL = 6;
+  let artBusy = null; // { done, total, bytes } 받는 중이면
+
+  function artFiles() {
+    return [...new Set(Object.values(window.EH_ART ?? {}).filter((v) => typeof v === 'string'))];
+  }
+  const artSupported = () => 'caches' in window && window.isSecureContext && /^https?:$/.test(location.protocol)
+    && !!navigator.serviceWorker && artFiles().length > 0;
+  const artFileUrl = (f) => new URL(f, location.href).href;
+  async function artStatus() {
+    const files = artFiles();
+    const cache = await caches.open(ART_CACHE);
+    const have = new Set((await cache.keys()).map((r) => r.url));
+    const stored = files.filter((f) => have.has(artFileUrl(f))).length;
+    return { total: files.length, stored, complete: stored === files.length };
+  }
+  const artCount = (n) => n.toLocaleString(ko() ? 'ko-KR' : 'en-US');
+
+  async function renderArtDownload(errorText = '') {
+    const box = $('art-download');
+    if (!artSupported()) { box.hidden = true; return; }
+    const parts = [];
+    if (artBusy) {
+      const pct = Math.floor((artBusy.done / artBusy.total) * 100);
+      parts.push(el('span', { textContent: t('art.progress', { pct, done: artCount(artBusy.done), total: artCount(artBusy.total), mb: mb(artBusy.bytes) }) }),
+        el('progress', { max: 100, value: pct }));
+    } else {
+      let st;
+      try { st = await artStatus(); } catch { box.hidden = true; return; }
+      if (artBusy) return; // 그사이 받기가 시작됨
+      if (st.complete) {
+        parts.push(el('span', { className: 'ok', textContent: t('art.done', { n: artCount(st.total) }) }),
+          el('button', { type: 'button', textContent: t('dl.delete'), onclick: deleteArt }));
+      } else {
+        parts.push(el('button', {
+          type: 'button', className: 'primary',
+          textContent: st.stored ? t('art.resume', { done: artCount(st.stored), total: artCount(st.total) }) : t('art.start', { n: artCount(st.total) }),
+          onclick: downloadArt,
+        }));
+        if (errorText) parts.push(el('span', { className: 'err', textContent: errorText }));
+      }
+    }
+    box.hidden = false;
+    box.replaceChildren(el('span', { className: 'label', textContent: t('art.label') }), ...parts);
+  }
+
+  async function downloadArt() {
+    if (artBusy) return;
+    const files = artFiles();
+    artBusy = { done: 0, total: files.length, bytes: 0 };
+    renderArtDownload();
+    let failed = 0;
+    let last = 0;
+    try {
+      const cache = await caches.open(ART_CACHE);
+      const have = new Set((await cache.keys()).map((r) => r.url));
+      const queue = files.map(artFileUrl);
+      const worker = async () => {
+        while (queue.length) {
+          const url = queue.shift();
+          try {
+            if (!have.has(url)) {
+              const res = await fetch(url, { cache: 'no-cache' });
+              if (!res.ok) throw new Error(String(res.status));
+              const blob = await res.clone().blob();
+              await cache.put(url, res);
+              artBusy.bytes += blob.size;
+            }
+          } catch { failed++; }
+          artBusy.done++;
+          const now = performance.now();
+          if (now - last > 200) { last = now; renderArtDownload(); }
+        }
+      };
+      await Promise.all(Array.from({ length: ART_PARALLEL }, worker));
+    } catch { failed = failed || 1; }
+    artBusy = null;
+    renderArtDownload(failed ? t('dl.failed') : '');
+  }
+
+  function deleteArt() {
+    askConfirm(t('art.deleteAsk'), async () => {
+      const cache = await caches.open(ART_CACHE);
+      await Promise.all(artFiles().map((f) => cache.delete(artFileUrl(f))));
+      renderArtDownload();
+    }, t('dl.delete'));
   }
 
   for (const b of document.querySelectorAll('.lang-switch button[data-sfx]')) {

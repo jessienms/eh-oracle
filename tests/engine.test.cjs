@@ -290,6 +290,14 @@ test('encounter art manifest points at real cards and existing files', () => {
   }
 });
 
+test('art pre-download uses the same cache name as the service worker', () => {
+  const sw = fs.readFileSync(path.join(__dirname, '../sw.js'), 'utf8');
+  const app = fs.readFileSync(path.join(__dirname, '../js/app.js'), 'utf8');
+  const version = sw.match(/const VERSION = '([^']+)'/)[1];
+  assert.match(sw, /const ASSETS = `eh-assets-\$\{VERSION\}`/);
+  assert.strictEqual(app.match(/const ART_CACHE = '([^']+)'/)[1], `eh-assets-${version}`);
+});
+
 test('scene prompts: result keys point at result paragraphs with text', () => {
   const prompts = JSON.parse(fs.readFileSync(path.join(__dirname, '../tools/images/prompts.json'), 'utf8'));
   for (const [k, v] of Object.entries(prompts)) {
