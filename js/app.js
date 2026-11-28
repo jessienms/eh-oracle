@@ -340,7 +340,7 @@
   // 비율은 ±10%까지만 늘이거나 줄여 빈 공간을 줄인다 (1:1.40 ~ 1:1.71)
   const TILE_RATIO = 87 / 56; // 실제 조우 카드 56×87mm
   const RATIO_FLEX = 0.1;
-  const TILE_MAX_W = 250;
+  const TILE_MAX_W = 360;
   function layoutDecks() {
     const grid = $('decks');
     const n = grid.children.length;
@@ -356,7 +356,8 @@
       const ratio = Math.min(TILE_RATIO * (1 + RATIO_FLEX), Math.max(TILE_RATIO * (1 - RATIO_FLEX), maxH / maxW));
       const w = Math.min(maxW, maxH / ratio);
       const area = w * w * ratio;
-      if (!best || area > best.area + 1) best = { cols, w, h: w * ratio, area };
+      // 크기가 거의 같으면(상한에 걸린 경우 등) 줄 수가 적은(가로로 넓게 펼친) 배치를 고른다
+      if (!best || area > best.area * 1.02 || (area >= best.area * 0.98 && rows < best.rows)) best = { cols, rows, w, h: w * ratio, area };
     }
     if (!best) return;
     const w = Math.max(40, Math.floor(best.w));

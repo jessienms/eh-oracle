@@ -73,6 +73,8 @@
       padding-top: max(14px, env(safe-area-inset-top, 0px)); padding-bottom: max(14px, env(safe-area-inset-bottom, 0px));
       padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
     }
+    /* 카드 더미 화면은 큰 화면에서 가로를 다 쓴다 (타일 크기는 layoutDecks가 정함) */
+    #game-screen { max-width: none; }
 
     /* ---------- 공통 버튼 ---------- */
     .btn {
