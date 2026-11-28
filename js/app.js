@@ -49,10 +49,25 @@
   function showScreen(id) {
     closeOverlay('message-overlay');
     for (const s of SCREENS) $(s).hidden = s !== id;
+    focusPrimary($(id)); // 키보드 조작: 새 화면의 기본 항목에 포커스
   }
 
-  function openOverlay(id) { $(id).hidden = false; $(id).querySelector('button:not(.original-toggle)')?.focus(); }
-  function closeOverlay(id) { $(id).hidden = true; }
+  // 팝업: 열 때 그 전 포커스를 기억했다가 닫으면 돌려준다 (키보드 조작)
+  function openOverlay(id) {
+    const o = $(id);
+    if (o.hidden) {
+      o.returnFocus = document.activeElement;
+      o.hidden = false;
+      o.querySelector('button:not(.original-toggle)')?.focus({ preventScroll: true });
+    }
+  }
+  function closeOverlay(id) {
+    const o = $(id);
+    if (o.hidden) return;
+    o.hidden = true;
+    const active = document.activeElement;
+    if ((!active || active === document.body || o.contains(active)) && o.returnFocus?.isConnected) o.returnFocus.focus({ preventScroll: true });
+  }
 
   // 화면 안 확인/알림 상자 (artifact 등 일부 환경은 confirm()/alert()를 막는다)
   function showMessage(text, buttons = [{ label: t('msg.ok'), primary: true }]) {
@@ -282,6 +297,8 @@
     renderDecks();
     renderEncounter();
     save();
+    const a = document.activeElement; // 키보드 조작: 포커스가 비었거나 숨겨진 요소에 있으면 채운다
+    if (!a || a === document.body || a.closest('[hidden]')) focusPrimary();
   }
 
   // 더미 → 표시 정보 { cat, kind, en(영문 이름), sub(보조 줄) }
@@ -311,6 +328,7 @@
 
   function renderDecks() {
     const decks = game.availableDecks().map((deck, i) => [deckRank(deck, i), deck]).sort((a, b) => a[0] - b[0]).map(([, d]) => d);
+    const focusedKey = document.activeElement?.closest?.('#decks .deck-tile')?.dataset.key; // 다시 그려도 키보드 포커스 유지
     $('decks').replaceChildren(
       ...decks.map((deck) => {
         const info = deckInfo(deck);
@@ -329,10 +347,12 @@
             el('span', { textContent: `${deck.drawPile.length}/${deck.size}` }),
           ]),
         ]);
+        tile.dataset.key = deck.key;
         if (back) tile.style.setProperty('--back', `url("${back}")`);
         return tile;
       }),
     );
+    if (focusedKey) deckTile(focusedKey)?.focus({ preventScroll: true });
     layoutDecks();
   }
 
@@ -377,7 +397,13 @@
     return key;
   }
 
+  function deckTile(key) {
+    return [...$('decks').children].find((b) => b.dataset.key === key) ?? null;
+  }
+
+  let lastDeckKey = null; // 조우 팝업이 닫히면 이 더미 타일로 포커스를 돌려준다 (키보드 조작)
   function onDeckClick(deck) {
+    lastDeckKey = deck.key;
     EHVoice.unlock();
     EHSfx.unlock();
     if (game.current && !game.current.finished) { renderEncounter(); return; }
@@ -475,7 +501,13 @@
     finishReveal();
     const box = $('encounter');
     const enc = game?.current;
-    if (!enc && !pendingDeck) { showOriginal = false; EHVoice.stop(); closeOverlay('encounter-overlay'); return; }
+    if (!enc && !pendingDeck) {
+      showOriginal = false; EHVoice.stop();
+      const wasOpen = !$('encounter-overlay').hidden;
+      closeOverlay('encounter-overlay');
+      if (wasOpen && !$('game-screen').hidden) (deckTile(lastDeckKey) ?? $('decks').firstElementChild)?.focus({ preventScroll: true });
+      return;
+    }
 
     if (!enc) {
       // 칸 선택 단계
@@ -558,6 +590,7 @@
       el('footer', { className: 'card-foot' }, foot),
     );
     openOverlay('encounter-overlay');
+    focusPrimary();
     box.querySelector('.card-body').scrollTop = 0;
     if (revealNext) startReveal(box, revealNext, window.EH_CARD_BACKS?.[cardBackKey(enc.deckKey)], current.texts);
     revealNext = null;
@@ -792,12 +825,84 @@
     );
   }
 
-  // Esc: 기록·확인 팝업만 닫는다 (진행 중인 조우는 실수로 닫히지 않게)
+  // ---------------- 키보드 조작 ----------------
+  // 커서키 = 포커스 이동 (더미 격자는 위·아래가 한 줄씩), 엔터 = 누르기(버튼 기본 동작), Esc = 닫기/취소,
+  // PageUp/PageDown = 카드 본문 스크롤. 글자 드러내기 중에는 아무 키나 누르면 바로 다 보인다 (startReveal)
+
+  // 지금 키 입력을 받을 영역: 맨 위 팝업, 없으면 보이는 화면
+  function activeLayer() {
+    for (const id of ['message-overlay', 'history-overlay', 'encounter-overlay']) if (!$(id).hidden) return $(id);
+    return SCREENS.map($).find((s) => !s.hidden) ?? null;
+  }
+
+  function focusables(root) {
+    return [...root.querySelectorAll('button, input, select, summary')].filter((x) =>
+      !x.disabled && x.getClientRects().length && !x.closest('[hidden]') && getComputedStyle(x).visibility !== 'hidden');
+  }
+
+  // 영역의 기본 포커스: 조우 = 칸 버튼 또는 첫 선택지, 더미 화면 = 방금 쓴 더미, 그 밖 = 강조 버튼 또는 첫 항목
+  function focusPrimary(layer = activeLayer()) {
+    if (!layer) return;
+    let target = null;
+    if (layer.id === 'encounter-overlay') {
+      target = layer.querySelector('.space-grid button') ?? layer.querySelector('.card-foot button:not(.btn-quiet)') ?? layer.querySelector('.card-foot button');
+    } else if (layer.id === 'game-screen') {
+      target = deckTile(lastDeckKey) ?? $('decks').firstElementChild;
+    } else {
+      target = focusables(layer).find((x) => x.classList.contains('btn-primary')) ?? focusables(layer)[0];
+    }
+    target?.focus({ preventScroll: true });
+  }
+
+  const ARROWS = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 };
+  function moveFocus(layer, key, current) {
+    // 더미 격자: 좌우 = 한 칸, 위아래 = 한 줄 (열 수는 layoutDecks가 정한 --cols)
+    if (layer.id === 'game-screen' && current?.classList.contains('deck-tile')) {
+      const tiles = [...$('decks').children];
+      const cols = parseInt($('decks').style.getPropertyValue('--cols'), 10) || 1;
+      const i = tiles.indexOf(current);
+      const step = key === 'ArrowUp' ? -cols : key === 'ArrowDown' ? cols : ARROWS[key];
+      tiles[i + step]?.focus();
+      return;
+    }
+    const items = focusables(layer);
+    const i = items.indexOf(current);
+    if (i < 0) { focusPrimary(layer); return; }
+    items[Math.min(items.length - 1, Math.max(0, i + ARROWS[key]))]?.focus();
+  }
+
   document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return;
-    if (!$('message-overlay').hidden) closeOverlay('message-overlay');
-    else if (!$('history-overlay').hidden) closeOverlay('history-overlay');
-    else if (!$('encounter-overlay').hidden) cancelEncounter();
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+    const layer = activeLayer();
+    if (!layer) return;
+    const current = layer.contains(document.activeElement) ? document.activeElement : null;
+
+    if (e.key === 'Escape') {
+      if (layer.id === 'message-overlay') closeOverlay('message-overlay');
+      else if (layer.id === 'history-overlay') { closeOverlay('history-overlay'); $('open-history').focus(); }
+      else if (layer.id === 'encounter-overlay') cancelEncounter();
+      else if (layer.id === 'setup-screen') showStart();
+      else return;
+      e.preventDefault();
+      return;
+    }
+    if (e.key in ARROWS) {
+      if (current?.tagName === 'SELECT') return; // 고대의 존재 목록은 커서키로 고른다
+      e.preventDefault();
+      moveFocus(layer, e.key, current);
+      return;
+    }
+    if (e.key === 'PageDown' || e.key === 'PageUp') {
+      const body = layer.querySelector('.card-body, .list');
+      if (!body) return;
+      e.preventDefault();
+      body.scrollBy({ top: (e.key === 'PageDown' ? 1 : -1) * body.clientHeight * 0.8, behavior: 'smooth' });
+      return;
+    }
+    if (e.key === 'Enter') {
+      if (!current) { e.preventDefault(); focusPrimary(layer); return; } // 포커스가 없으면 먼저 기본 항목으로
+      if (current.type === 'checkbox') { e.preventDefault(); current.click(); } // 체크박스는 엔터로도 켜고 끈다
+    }
   });
   // 조우 팝업 바깥을 누르면 취소
   $('encounter-overlay').addEventListener('click', (e) => { if (e.target === e.currentTarget) cancelEncounter(); });
