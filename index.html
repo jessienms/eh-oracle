@@ -140,6 +140,8 @@
       grid-auto-rows: var(--tile-h, calc(var(--tile-w, 150px) * 87 / 56));
       justify-content: center; align-content: center;
     }
+    /* 폰 3열에서 다 안 들어갈 때: 더미 목록만 세로 스크롤 (layoutDecks가 .scroll을 붙임) */
+    .deck-grid.scroll { overflow-y: auto; align-content: start; padding: 3px 0; overscroll-behavior: contain; }
     .deck-tile {
       --cat: var(--cat-location);
       position: relative; overflow: hidden; text-align: left;

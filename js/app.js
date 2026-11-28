@@ -415,12 +415,31 @@
   const TILE_RATIO = 87 / 56; // 실제 조우 카드 56×87mm
   const RATIO_FLEX = 0.1;
   const TILE_MAX_W = 360;
+  const PHONE_COLS = 3;
   function layoutDecks() {
     const grid = $('decks');
     const n = grid.children.length;
     if (!n || grid.offsetParent === null) return;
-    const gap = window.innerWidth <= 520 ? 6 : 10;
+    const phone = window.innerWidth <= 520;
+    const gap = phone ? 6 : 10;
     const { width: W, height: H } = grid.getBoundingClientRect();
+    // 폰: 3열 고정 (더 나누면 타일이 너무 작다). 한 화면에 다 안 들어가면 더미 목록 영역만 세로 스크롤
+    if (phone) {
+      const cols = Math.min(PHONE_COLS, n);
+      const rows = Math.ceil(n / cols);
+      const w = Math.floor(Math.min((W - gap * (cols - 1)) / cols, TILE_MAX_W));
+      let h = w * TILE_RATIO;
+      const fitH = (H - gap * (rows - 1)) / rows; // 다 들어가면 높이를 비율 범위 안에서 늘리거나 줄여 남는 공간을 채움
+      if (fitH >= w * TILE_RATIO * (1 - RATIO_FLEX)) h = Math.min(fitH, w * TILE_RATIO * (1 + RATIO_FLEX));
+      grid.style.setProperty('--cols', cols);
+      grid.style.setProperty('--tile-w', `${w}px`);
+      grid.style.setProperty('--tile-h', `${Math.floor(h)}px`);
+      grid.style.setProperty('--tile-gap', `${gap}px`);
+      grid.classList.toggle('compact', w < 125);
+      grid.classList.toggle('scroll', rows * h + gap * (rows - 1) > H + 1);
+      return;
+    }
+    grid.classList.remove('scroll');
     let best = null;
     for (let cols = 1; cols <= n; cols++) {
       const rows = Math.ceil(n / cols);
