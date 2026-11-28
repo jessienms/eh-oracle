@@ -6,6 +6,14 @@
   'use strict';
 
   const KEY = 'eh-oracle:voice';
+
+  // 음량 0~100 (설정 화면 슬라이더), 기기에 따로 저장
+  const VOL_KEY = 'eh-oracle:voice-volume';
+  function readVolume(def) {
+    try { const v = Number(root.localStorage.getItem(VOL_KEY)); if (root.localStorage.getItem(VOL_KEY) !== null && v >= 0 && v <= 100) return v; } catch { /* ignore */ }
+    return def;
+  }
+  let volume = readVolume(100);
   const OPTIONS = ['off', 'ko-M1'];
   const AC = root.AudioContext || root.webkitAudioContext;
   const manifest = root.EH_VOICE ?? null;
@@ -36,7 +44,7 @@
       ctx = new AC();
       root.EHAudioSession?.onPlaybackSession(() => { ctx.suspend().then(() => ctx.resume()).catch(() => {}); });
       gain = ctx.createGain();
-      gain.gain.value = 1;
+      gain.gain.value = volume / 100;
       gain.connect(ctx.destination);
     }
     return ctx;
@@ -133,6 +141,7 @@
       if (my !== token) return resolve();
       const url = URL.createObjectURL(blob);
       const a = new Audio(url);
+      a.volume = volume / 100;
       const done = () => { URL.revokeObjectURL(url); if (current === a) current = null; resolve(); };
       a.onended = done;
       a.onerror = () => { note('fallback', a.error); done(); };
@@ -170,6 +179,14 @@
     clip(en) {
       const c = manifest?.clips?.[en];
       return c ? { file: manifest.files[c[0]], offset: c[1], length: c[2], dur: c[3] } : null;
+    },
+
+    get volume() { return volume; },
+    setVolume(v) {
+      volume = Math.max(0, Math.min(100, Math.round(v)));
+      try { root.localStorage.setItem(VOL_KEY, String(volume)); } catch { /* ignore */ }
+      if (gain) gain.gain.value = volume / 100;
+      if (current && 'volume' in current) current.volume = volume / 100; // 대체 경로(<audio>)로 재생 중
     },
 
     // 사용자 탭 처리 안에서 부른다: 브라우저가 탭 전에는 소리를 막으므로 여기서 오디오를 깨워 둔다

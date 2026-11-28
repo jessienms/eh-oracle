@@ -5,6 +5,14 @@
   'use strict';
 
   const KEY = 'eh-oracle:sfx';
+
+  // 음량 0~100 (설정 화면 슬라이더), 기기에 따로 저장
+  const VOL_KEY = 'eh-oracle:sfx-volume';
+  function readVolume(def) {
+    try { const v = Number(root.localStorage.getItem(VOL_KEY)); if (root.localStorage.getItem(VOL_KEY) !== null && v >= 0 && v <= 100) return v; } catch { /* ignore */ }
+    return def;
+  }
+  let volume = readVolume(100);
   const AC = root.AudioContext || root.webkitAudioContext;
 
   // ---- 합성 재료 ----
@@ -147,9 +155,9 @@
   const LEVEL = { close: 2.8, location: 1.15, general: 1.1, expedition: 2.1, otherWorld: 1.5, research: 1.0, special: 0.75, pass: 2.2, fail: 0.85, choice: 1.4 };
 
   // 같은 소리를 어느 컨텍스트에든 그린다 (실시간 재생 / 미리듣기용 오프라인 렌더)
-  function render(ctx, name, t = ctx.currentTime + 0.01) {
+  function render(ctx, name, t = ctx.currentTime + 0.01, vol = 1) {
     const master = ctx.createGain();
-    master.gain.value = 0.9 * (LEVEL[name] ?? 1);
+    master.gain.value = 0.9 * (LEVEL[name] ?? 1) * vol;
     master.connect(ctx.destination);
     const dry = ctx.createGain();
     dry.connect(master);
@@ -182,6 +190,11 @@
     get available() { return !!AC; },
     get enabled() { return setting === 'on' && !!AC; },
     get setting() { return setting; },
+    get volume() { return volume; },
+    setVolume(v) {
+      volume = Math.max(0, Math.min(100, Math.round(v)));
+      try { root.localStorage.setItem(VOL_KEY, String(volume)); } catch { /* ignore */ }
+    },
     set(next) {
       if (next !== 'on' && next !== 'off') return;
       setting = next;
@@ -200,7 +213,7 @@
       try {
         ctx ??= makeContext();
         if (ctx.state === 'suspended') ctx.resume().catch(() => {});
-        render(ctx, name);
+        if (volume > 0) render(ctx, name, undefined, volume / 100);
       } catch { /* 소리는 없어도 진행 */ }
     },
   };

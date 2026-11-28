@@ -348,6 +348,14 @@
       .bgm-move { display: none; }
     }
 
+    /* 음량 창: 배경음악·효과음·낭독 슬라이더 (0~100, 바로 반영·저장) */
+    .volume-sheet { width: min(420px, 100%); }
+    .volume-list { padding: 14px 18px 20px; display: flex; flex-direction: column; gap: 14px; }
+    .volume-row { display: grid; grid-template-columns: 5.5em 1fr 2.6em; align-items: center; gap: 12px; font-size: 14px; }
+    .volume-row input { width: 100%; accent-color: var(--brass); }
+    .volume-row output { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink-dim); font-size: 13px; }
+    .volume-row input:focus-visible { outline: 2px solid var(--brass); outline-offset: 4px; }
+
     /* 기록 / 확인 팝업 */
     .sheet { width: min(560px, 100%); max-height: 100%; box-sizing: border-box; display: flex; flex-direction: column;
       background: var(--abyss-2); border: 1px solid var(--brass-dim); border-radius: 14px; animation: deal .18s ease-out; }
@@ -411,6 +419,7 @@
       <button type="button" role="radio" data-sfx="off" data-i18n="sfx.off"></button>
       <button type="button" role="radio" data-sfx="on" data-i18n="sfx.on"></button>
     </div>
+    <div class="lang-switch"><button type="button" id="start-volume" data-i18n="volume.open"></button></div>
   </section>
 
   <!-- 2. 게임 설정 -->
@@ -449,6 +458,7 @@
         <p id="game-summary"></p>
       </div>
       <span class="save-dot" id="save-status"></span>
+      <button type="button" id="open-volume" class="btn btn-quiet btn-icon" data-i18n-aria="volume.title">🎚</button>
       <div class="bgm-controls" id="bgm-controls" role="group" data-i18n-aria="bgm.label" hidden>
         <button type="button" id="bgm-prev" class="btn btn-quiet btn-icon" data-i18n-aria="bgm.prev">⏮</button>
         <button type="button" id="bgm-toggle" class="btn btn-icon">▶</button>
@@ -465,6 +475,14 @@
   <!-- 팝업: 조우 카드 / 기록 / 확인 -->
   <div id="encounter-overlay" class="overlay" hidden><div id="encounter" class="card-face" role="dialog" aria-modal="true" aria-labelledby="encounter-title"></div></div>
   <div id="history-overlay" class="overlay" hidden><div id="history" class="sheet" role="dialog" aria-modal="true" data-i18n-aria="history.title"></div></div>
+  <div id="volume-overlay" class="overlay" hidden><div id="volume-sheet" class="sheet volume-sheet" role="dialog" aria-modal="true" aria-labelledby="volume-title">
+    <header><h2 id="volume-title" data-i18n="volume.title"></h2><button type="button" id="close-volume" class="btn btn-quiet" data-i18n="history.close"></button></header>
+    <div class="volume-list">
+      <label class="volume-row" id="volume-row-bgm"><span data-i18n="volume.bgm"></span><input type="range" id="volume-bgm" min="0" max="100" step="1"><output id="volume-bgm-value"></output></label>
+      <label class="volume-row" id="volume-row-sfx"><span data-i18n="volume.sfx"></span><input type="range" id="volume-sfx" min="0" max="100" step="1"><output id="volume-sfx-value"></output></label>
+      <label class="volume-row" id="volume-row-voice"><span data-i18n="volume.voice"></span><input type="range" id="volume-voice" min="0" max="100" step="1"><output id="volume-voice-value"></output></label>
+    </div>
+  </div></div>
   <div id="message-overlay" class="overlay" hidden><div id="message-box" class="sheet message" role="alertdialog" aria-modal="true"></div></div>
 
   <script src="data/encounters.js"></script>

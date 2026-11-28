@@ -1,14 +1,14 @@
 // 배경음악: melodice 재생목록(data/bgm-playlist.js, 유튜브 영상)을 유튜브 퍼가기 플레이어로 스트리밍한다.
 // - 음원 파일을 받지 않는다. 플레이어는 약관대로 화면에 보이게 둔다(200px 이상, 처음 재생하면 나타남): 넓은 화면은 구석에 떠 있고, 폰(폭 700px 이하)은 더미 격자 아래 자리
 // - 외부 스크립트(iframe_api) 없이 iframe postMessage로 조작 (enablejsapi=1): 재생·멈춤·곡 바꾸기·음량, 상태·오류 이벤트 수신
-// - 효과음·낭독은 Web Audio로 따로 나므로 함께 들린다. 배경음악은 음량을 낮게(VOLUME) 둔다
+// - 효과음·낭독은 Web Audio로 따로 나므로 함께 들린다. 배경음악 음량은 기본 낮게(DEFAULT_VOLUME), 음량 창에서 조절
 // - 재생할 수 없는 곡(퍼가기 금지·삭제, 20초 넘게 시작 안 됨)은 건너뛰고, 연달아 MAX_SKIPS번 실패하면 멈춘다
 // - 플레이어가 12초 안에 한 번도 응답하지 않으면(iframe이 막힌 환경, 예: claude.ai Artifact) 멈추고 창을 닫는다 (status 'blocked')
-// - 저장: eh-oracle:bgm = { idx, side } (자동 재생은 하지 않음 — 브라우저가 사용자 동작 없이는 소리를 막는다)
+// - 저장: eh-oracle:bgm = { idx, side, volume } (자동 재생은 하지 않음 — 브라우저가 사용자 동작 없이는 소리를 막는다)
 (function (root) {
   const ORIGIN = 'https://www.youtube-nocookie.com';
   const KEY = 'eh-oracle:bgm';
-  const VOLUME = 35; // 0~100
+  const DEFAULT_VOLUME = 18; // 0~100 (유튜브 음량). 효과음·낭독이 묻히지 않게 낮게
   const MAX_SKIPS = 8;
   const BLOCK_MS = 12000; // 플레이어가 이 안에 한 번도 응답하지 않으면 막힌 환경으로 본다
   const STALL_MS = 20000; // 이만큼 재생이 시작되지 않으면 다음 곡으로
@@ -19,11 +19,12 @@
   const state = {
     idx: Number.isInteger(saved.idx) && saved.idx >= 0 && saved.idx < tracks.length ? saved.idx : Math.floor(Math.random() * Math.max(1, tracks.length)),
     side: saved.side === 'left' ? 'left' : 'right',
+    volume: Number.isFinite(saved.volume) && saved.volume >= 0 && saved.volume <= 100 ? saved.volume : DEFAULT_VOLUME,
     playing: false, // 사용자가 재생을 원함
     status: 'idle', // idle | loading | playing | paused | failed
     skips: 0,
   };
-  const store = () => { try { localStorage.setItem(KEY, JSON.stringify({ idx: state.idx, side: state.side })); } catch {} };
+  const store = () => { try { localStorage.setItem(KEY, JSON.stringify({ idx: state.idx, side: state.side, volume: state.volume })); } catch {} };
 
   let frame = null; // iframe
   let panel = null;
@@ -97,7 +98,7 @@
       ready = true;
       everReady = true;
       clearInterval(listenTimer);
-      post('setVolume', [VOLUME]);
+      post('setVolume', [state.volume]);
       if (state.playing) post('playVideo'); else post('pauseVideo');
     }
     if (msg.event === 'onError') { skip(); return; }
@@ -179,6 +180,12 @@
     available: tracks.length > 0,
     play, pause, next, prev,
     toggle() { (state.playing ? pause : play)(); },
+    get volume() { return state.volume; },
+    setVolume(v) {
+      state.volume = Math.max(0, Math.min(100, Math.round(v)));
+      store();
+      post('setVolume', [state.volume]);
+    },
     info() {
       const t = tracks[state.idx];
       return { playing: state.playing, status: state.status, index: state.idx, count: tracks.length, title: t?.[1] ?? '' };

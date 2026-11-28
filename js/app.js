@@ -295,6 +295,35 @@
     $('bgm-toggle').onclick = () => { EHVoice.unlock(); EHSfx.unlock(); EHBgm.toggle(); };
     EHBgm.onChange(renderBgm);
   }
+  // ---------------- 음량 창 ----------------
+  // 배경음악(유튜브 0~100) · 효과음 · 낭독(각 0~100 배율). 움직이는 즉시 반영되고 각 모듈이 기기에 저장한다
+  const VOLUME_TARGETS = {
+    bgm: { mod: () => window.EHBgm, ok: () => !!window.EHBgm?.available },
+    sfx: { mod: () => EHSfx, ok: () => EHSfx.available },
+    voice: { mod: () => EHVoice, ok: () => EHVoice.available },
+  };
+  function openVolume() {
+    for (const [k, v] of Object.entries(VOLUME_TARGETS)) {
+      $(`volume-row-${k}`).hidden = !v.ok();
+      if (!v.ok()) continue;
+      $(`volume-${k}`).value = v.mod().volume;
+      $(`volume-${k}-value`).textContent = v.mod().volume;
+    }
+    openOverlay('volume-overlay');
+    focusables($('volume-overlay')).find((x) => x.type === 'range')?.focus({ preventScroll: true });
+  }
+  for (const [k, v] of Object.entries(VOLUME_TARGETS)) {
+    const input = $(`volume-${k}`);
+    input.addEventListener('input', () => {
+      v.mod().setVolume(Number(input.value));
+      $(`volume-${k}-value`).textContent = input.value;
+    });
+  }
+  $('volume-sfx').addEventListener('change', () => { EHSfx.unlock(); EHSfx.play('choice'); }); // 놓으면 효과음으로 미리듣기
+  $('open-volume').onclick = openVolume;
+  $('start-volume').onclick = openVolume;
+  $('close-volume').onclick = () => closeOverlay('volume-overlay');
+
   function renderBgm(s = window.EHBgm?.info()) {
     if (!s) return;
     {
@@ -856,7 +885,7 @@
 
   // 지금 키 입력을 받을 영역: 맨 위 팝업, 없으면 보이는 화면
   function activeLayer() {
-    for (const id of ['message-overlay', 'history-overlay', 'encounter-overlay']) if (!$(id).hidden) return $(id);
+    for (const id of ['message-overlay', 'volume-overlay', 'history-overlay', 'encounter-overlay']) if (!$(id).hidden) return $(id);
     return SCREENS.map($).find((s) => !s.hidden) ?? null;
   }
 
@@ -905,6 +934,7 @@
     if (e.key === 'Escape') {
       if (layer.id === 'message-overlay') closeOverlay('message-overlay');
       else if (layer.id === 'history-overlay') { closeOverlay('history-overlay'); $('open-history').focus(); }
+      else if (layer.id === 'volume-overlay') closeOverlay('volume-overlay');
       else if (layer.id === 'encounter-overlay') cancelEncounter();
       else if (layer.id === 'setup-screen') showStart();
       else return;
@@ -913,6 +943,7 @@
     }
     if (e.key in ARROWS) {
       if (current?.tagName === 'SELECT') return; // 고대의 존재 목록은 커서키로 고른다
+      if (current?.type === 'range' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) return; // 음량 슬라이더: 좌우 = 값 바꾸기, 위아래 = 항목 이동
       e.preventDefault();
       moveFocus(layer, e.key, current);
       return;
@@ -931,7 +962,7 @@
   });
   // 조우 팝업 바깥을 누르면 취소
   $('encounter-overlay').addEventListener('click', (e) => { if (e.target === e.currentTarget) cancelEncounter(); });
-  for (const id of ['history-overlay', 'message-overlay']) {
+  for (const id of ['history-overlay', 'message-overlay', 'volume-overlay']) {
     $(id).addEventListener('click', (e) => { if (e.target === e.currentTarget) closeOverlay(id); });
   }
 
