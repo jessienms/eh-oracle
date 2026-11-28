@@ -269,6 +269,7 @@
     $('game-summary').textContent = configSummary(game.config);
     pendingDeck = null;
     showPast = false;
+    renderBgm(); // 언어가 바뀌었을 수 있다
     showScreen('game-screen');
     update();
   }
@@ -285,6 +286,29 @@
     askConfirm(t('game.reshuffleAsk'), () => { game.resetDecks(); update(); }, t('game.reshuffle'));
   };
   $('open-history').onclick = () => { renderHistory(); openOverlay('history-overlay'); };
+
+  // 배경음악 (js/bgm.js): 상단 막대의 이전·재생/멈춤·다음. 효과음·낭독과 함께 들린다
+  if (window.EHBgm?.available) {
+    $('bgm-controls').hidden = false;
+    $('bgm-prev').onclick = () => EHBgm.prev();
+    $('bgm-next').onclick = () => EHBgm.next();
+    $('bgm-toggle').onclick = () => { EHVoice.unlock(); EHSfx.unlock(); EHBgm.toggle(); };
+    EHBgm.onChange(renderBgm);
+  }
+  function renderBgm(s = window.EHBgm?.info()) {
+    if (!s) return;
+    {
+      const b = $('bgm-toggle');
+      b.textContent = s.playing ? '⏸' : '▶';
+      b.classList.toggle('on', s.playing);
+      const label = t(s.playing ? 'bgm.pause' : 'bgm.play');
+      const status = s.status === 'loading' ? ` — ${t('bgm.loading')}` : s.status === 'failed' ? ` — ${t('bgm.failed')}` : '';
+      b.setAttribute('aria-label', label);
+      b.title = `${label}${status}\n${s.index + 1}/${s.count} ${s.title}`;
+      for (const id of ['bgm-prev', 'bgm-next']) $(id).title = t(id === 'bgm-prev' ? 'bgm.prev' : 'bgm.next');
+      if (s.status === 'failed') showMessage(t('bgm.failed'));
+    }
+  }
 
   function save() {
     if (!game) return;

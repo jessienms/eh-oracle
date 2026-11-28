@@ -321,6 +321,26 @@
     .space-grid.with-icons button small { align-self: start; }
     .space-icon { width: calc(52 * var(--u)); height: calc(52 * var(--u)); filter: drop-shadow(0 2px 3px rgba(0,0,0,.35)); }
 
+    /* 배경음악: 상단 막대 버튼 + 화면 구석 유튜브 플레이어 창 (js/bgm.js, 약관상 플레이어는 보이게 200px 이상) */
+    .bgm-controls { display: flex; align-items: center; gap: 2px; }
+    .btn-icon { padding: 6px 10px; min-width: 38px; line-height: 1; font-size: 15px; }
+    .btn-icon.on { border-color: var(--brass); color: var(--brass); }
+    .bgm-player {
+      position: fixed; bottom: max(12px, env(safe-area-inset-bottom, 0px)); z-index: 15;
+      width: 240px; display: flex; flex-direction: column;
+      background: var(--abyss-2); border: 1px solid var(--brass-dim); border-radius: 10px; overflow: hidden;
+      box-shadow: 0 10px 30px rgba(0,0,0,.5);
+    }
+    .bgm-player.side-right { right: max(12px, env(safe-area-inset-right, 0px)); }
+    .bgm-player.side-left { left: max(12px, env(safe-area-inset-left, 0px)); }
+    .bgm-head { display: flex; align-items: center; gap: 6px; padding: 3px 4px 3px 10px; font-size: 11px; color: var(--ink-dim); }
+    .bgm-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .bgm-move { border: 0; background: none; color: var(--ink-dim); padding: 2px 6px; font-size: 13px; }
+    .bgm-move:hover { color: var(--brass); }
+    .bgm-player iframe { display: block; width: 240px; height: 200px; border: 0; background: #000; }
+    /* 넓은 화면: 카드 팝업 위에도 보이게 (구석이라 카드와 겹치지 않음). 좁은 화면은 팝업 아래에 깔린다 */
+    @media (min-width: 1100px) { .bgm-player { z-index: 25; } }
+
     /* 기록 / 확인 팝업 */
     .sheet { width: min(560px, 100%); max-height: 100%; box-sizing: border-box; display: flex; flex-direction: column;
       background: var(--abyss-2); border: 1px solid var(--brass-dim); border-radius: 14px; animation: deal .18s ease-out; }
@@ -422,6 +442,11 @@
         <p id="game-summary"></p>
       </div>
       <span class="save-dot" id="save-status"></span>
+      <div class="bgm-controls" id="bgm-controls" role="group" data-i18n-aria="bgm.label" hidden>
+        <button type="button" id="bgm-prev" class="btn btn-quiet btn-icon" data-i18n-aria="bgm.prev">⏮</button>
+        <button type="button" id="bgm-toggle" class="btn btn-icon">▶</button>
+        <button type="button" id="bgm-next" class="btn btn-quiet btn-icon" data-i18n-aria="bgm.next">⏭</button>
+      </div>
       <button type="button" id="open-history" class="btn" data-i18n="game.history"></button>
       <button type="button" id="reset-decks" class="btn btn-quiet"><span class="long" data-i18n="game.reshuffle"></span><span class="short" data-i18n="game.reshuffleShort"></span></button>
       <button type="button" id="go-home" class="btn btn-quiet"><span class="long" data-i18n="game.home"></span><span class="short" data-i18n="game.homeShort"></span></button>
@@ -444,6 +469,8 @@
   <script src="js/voice-manifest.js"></script>
   <script src="js/voice.js"></script>
   <script src="js/sfx.js"></script>
+  <script src="data/bgm-playlist.js"></script>
+  <script src="js/bgm.js"></script>
   <script src="js/engine.js"></script>
   <script src="js/storage.js"></script>
   <script src="js/app.js"></script>

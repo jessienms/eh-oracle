@@ -1,0 +1,172 @@
+// 배경음악: melodice 재생목록(data/bgm-playlist.js, 유튜브 영상)을 유튜브 퍼가기 플레이어로 스트리밍한다.
+// - 음원 파일을 받지 않는다. 플레이어는 약관대로 화면에 보이게 둔다(구석의 200px 이상 창, 처음 재생하면 나타남)
+// - 외부 스크립트(iframe_api) 없이 iframe postMessage로 조작 (enablejsapi=1): 재생·멈춤·곡 바꾸기·음량, 상태·오류 이벤트 수신
+// - 효과음·낭독은 Web Audio로 따로 나므로 함께 들린다. 배경음악은 음량을 낮게(VOLUME) 둔다
+// - 재생할 수 없는 곡(퍼가기 금지·삭제, 20초 넘게 시작 안 됨)은 건너뛰고, 연달아 MAX_SKIPS번 실패하면 멈춘다
+// - 저장: eh-oracle:bgm = { idx, side } (자동 재생은 하지 않음 — 브라우저가 사용자 동작 없이는 소리를 막는다)
+(function (root) {
+  const ORIGIN = 'https://www.youtube-nocookie.com';
+  const KEY = 'eh-oracle:bgm';
+  const VOLUME = 35; // 0~100
+  const MAX_SKIPS = 8;
+  const STALL_MS = 20000; // 이만큼 재생이 시작되지 않으면 다음 곡으로
+  const tracks = root.EH_BGM?.tracks ?? [];
+
+  const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
+  const saved = load();
+  const state = {
+    idx: Number.isInteger(saved.idx) && saved.idx >= 0 && saved.idx < tracks.length ? saved.idx : Math.floor(Math.random() * Math.max(1, tracks.length)),
+    side: saved.side === 'left' ? 'left' : 'right',
+    playing: false, // 사용자가 재생을 원함
+    status: 'idle', // idle | loading | playing | paused | failed
+    skips: 0,
+  };
+  const store = () => { try { localStorage.setItem(KEY, JSON.stringify({ idx: state.idx, side: state.side })); } catch {} };
+
+  let frame = null; // iframe
+  let panel = null;
+  let ready = false;
+  let listenTimer = 0;
+  const listeners = new Set();
+  const emit = () => { for (const fn of listeners) fn(api.info()); };
+
+  function post(func, args = []) {
+    if (!frame?.contentWindow) return;
+    frame.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args, id: 'eh-bgm', channel: 'widget' }), ORIGIN);
+  }
+
+  function src(id) {
+    const q = new URLSearchParams({ enablejsapi: '1', autoplay: '1', playsinline: '1', rel: '0', controls: '1' });
+    if (/^https?:/.test(location.origin)) q.set('origin', location.origin);
+    return `${ORIGIN}/embed/${id}?${q}`;
+  }
+
+  // 플레이어 창: 화면 구석 고정 (머리줄 = 곡 제목 + 위치 바꾸기, 아래 = 유튜브 플레이어)
+  function ensurePanel() {
+    if (panel) return;
+    panel = document.createElement('div');
+    panel.id = 'bgm-player';
+    panel.className = `bgm-player side-${state.side}`;
+    const head = document.createElement('div');
+    head.className = 'bgm-head';
+    const title = document.createElement('span');
+    title.className = 'bgm-title';
+    const move = document.createElement('button');
+    move.type = 'button';
+    move.className = 'bgm-move';
+    move.textContent = '⇆';
+    move.title = root.EHI18n?.t('bgm.move') ?? '';
+    move.setAttribute('aria-label', move.title);
+    move.onclick = () => {
+      state.side = state.side === 'left' ? 'right' : 'left';
+      panel.className = `bgm-player side-${state.side}`;
+      store();
+    };
+    head.append(title, move);
+    frame = document.createElement('iframe');
+    frame.allow = 'autoplay; encrypted-media';
+    frame.referrerPolicy = 'strict-origin-when-cross-origin';
+    frame.addEventListener('load', startListening);
+    panel.append(head, frame);
+    document.body.append(panel);
+  }
+
+  // 플레이어가 상태를 보내도록 등록 (응답이 올 때까지 몇 번 되풀이)
+  function startListening() {
+    ready = false;
+    clearInterval(listenTimer);
+    let tries = 0;
+    const ping = () => {
+      if (ready || ++tries > 40) { clearInterval(listenTimer); return; }
+      frame?.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 'eh-bgm', channel: 'widget' }), ORIGIN);
+    };
+    ping();
+    listenTimer = setInterval(ping, 250);
+  }
+
+  root.addEventListener('message', (e) => {
+    if (e.origin !== ORIGIN || !frame || e.source !== frame.contentWindow) return;
+    let msg;
+    try { msg = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch { return; }
+    if (!msg || typeof msg !== 'object') return;
+    if (!ready) {
+      ready = true;
+      clearInterval(listenTimer);
+      post('setVolume', [VOLUME]);
+      if (state.playing) post('playVideo'); else post('pauseVideo');
+    }
+    if (msg.event === 'onError') { skip(); return; }
+    const ps = msg.event === 'onStateChange' ? msg.info : msg.info?.playerState;
+    if (typeof ps !== 'number') return;
+    if (ps === 0) { next(); return; } // 끝남
+    if (ps === 1) {
+      state.skips = 0;
+      if (!state.playing) { post('pauseVideo'); return; } // 멈춘 사이 시작되면 다시 멈춤
+      setStatus('playing');
+    } else if (ps === 2) {
+      if (state.playing && state.status === 'playing') { state.playing = false; } // 플레이어 안에서 직접 멈춤
+      setStatus('paused');
+    } else if (ps === 3 || ps === -1 || ps === 5) {
+      if (state.playing && state.status !== 'playing') setStatus('loading');
+    }
+  });
+
+  let stallTimer = 0;
+  function setStatus(s) {
+    state.status = s;
+    clearTimeout(stallTimer);
+    if (s === 'loading') stallTimer = setTimeout(() => { if (state.playing && state.status === 'loading') skip(); }, STALL_MS);
+    emit();
+  }
+
+  function cue() {
+    const t = tracks[state.idx];
+    if (!t) return;
+    ensurePanel();
+    panel.querySelector('.bgm-title').textContent = t[1];
+    panel.querySelector('.bgm-title').title = t[1];
+    if (!frame.src) { frame.src = src(t[0]); return; } // 처음: iframe 만들기 (load → listening)
+    if (ready) post('loadVideoById', [t[0]]);
+    else frame.src = src(t[0]);
+  }
+
+  function go(step) {
+    if (!tracks.length) return;
+    state.idx = (state.idx + step + tracks.length) % tracks.length;
+    store();
+    if (state.playing) { setStatus('loading'); cue(); } else { if (frame?.src) cue(); emit(); }
+  }
+  function next() { go(1); }
+  function prev() { go(-1); }
+  function skip() {
+    if (++state.skips > MAX_SKIPS) { state.playing = false; state.skips = 0; post('pauseVideo'); setStatus('failed'); return; }
+    go(1);
+  }
+
+  function play() {
+    if (!tracks.length) return;
+    root.EHAudioSession?.ensurePlayback?.();
+    state.playing = true;
+    state.skips = 0;
+    setStatus('loading');
+    if (frame?.src && ready) post('playVideo');
+    else cue();
+  }
+  function pause() {
+    state.playing = false;
+    post('pauseVideo');
+    setStatus(frame?.src ? 'paused' : 'idle');
+  }
+
+  const api = {
+    available: tracks.length > 0,
+    play, pause, next, prev,
+    toggle() { (state.playing ? pause : play)(); },
+    info() {
+      const t = tracks[state.idx];
+      return { playing: state.playing, status: state.status, index: state.idx, count: tracks.length, title: t?.[1] ?? '' };
+    },
+    onChange(fn) { listeners.add(fn); fn(api.info()); },
+  };
+  root.EHBgm = api;
+})(typeof window !== 'undefined' ? window : globalThis);
