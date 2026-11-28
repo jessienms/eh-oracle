@@ -66,6 +66,11 @@
 - `sw.js`: 오프라인 저장. 설치 시 index.html과 그 `<script src>` 전부를 미리 저장, 앱 코드·데이터는 네트워크 우선, 그림·글꼴은 저장본 우선(본 것부터 쌓임), Range 요청(낭독)은 통과. 캐시 구조를 바꾸면 `VERSION`을 올린다.
 - HTTPS 또는 localhost에서만 동작. Artifact 게시본은 claude.ai 안에서 열리므로 해당 없음(빌드가 head의 manifest·등록 스크립트를 넣지 않음). 웹앱 실행 시 상태 표시줄 아래로 그려져 `.screen`이 safe-area 위아래를 비움.
 
+## 배포 (GitHub Pages)
+- `.github/workflows/pages.yml`: main에 푸시하면(또는 수동 실행) 앱 파일만(`index.html`, `manifest.webmanifest`, `sw.js`, `js/`, `assets/`, `data/*.js`) 모아 Pages에 배포. 빌드 없음(낱장 그림·음성 그대로, 약 114MB). 문서·룰북 PDF·도구·테스트·번역 원본은 올리지 않음.
+- 처음 한 번 저장소 Settings → Pages → Source = "GitHub Actions". 비공개 저장소는 유료 플랜이 있어야 Pages를 쓸 수 있고, Pages 사이트 자체는 주소를 아는 누구나 열 수 있음.
+- 유튜브 배경음악은 Pages(일반 HTTPS 주소)에서 동작. 웹앱 설치(PWA)도 이 주소에서.
+
 ## 배포 (claude.ai Artifact)
 - 주소: https://claude.ai/artifact/7HV7ngoik5dH6jNgUta7iK (비공개)
 - `npm run build` → `dist/eh-oracle.html` (index.html + 스크립트 + 데이터를 한 파일로, dist/는 git 제외) → Artifact 도구로 같은 파일 경로를 다시 게시하면 같은 주소가 갱신된다.

@@ -1,0 +1,41 @@
+# GitHub Pages 배포: 앱에 필요한 파일만 올린다 (빌드 없음 — index.html을 그대로 연다).
+# 문서(룰북 PDF 포함)·도구·테스트·번역 원본은 올리지 않는다.
+# 처음 한 번: 저장소 Settings → Pages → Source를 "GitHub Actions"로.
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assemble site
+        run: |
+          mkdir _site
+          cp -r index.html manifest.webmanifest sw.js js assets _site/
+          mkdir _site/data
+          cp data/*.js _site/data/
+          touch _site/.nojekyll
+          du -sh _site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
