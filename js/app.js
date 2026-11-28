@@ -309,6 +309,11 @@
       $(`volume-${k}`).value = v.mod().volume;
       $(`volume-${k}-value`).textContent = v.mod().volume;
     }
+    // iPhone·iPad: 배경음악(유튜브) 음량은 기기 볼륨 버튼으로만 → 슬라이더 잠그고 안내
+    const bgmFixed = !!window.EHBgm?.available && window.EHBgm.volumeControllable === false;
+    $('volume-bgm').disabled = bgmFixed;
+    $('volume-bgm-value').textContent = bgmFixed ? '—' : $('volume-bgm').value;
+    $('volume-bgm-hint').hidden = !bgmFixed;
     openOverlay('volume-overlay');
     focusables($('volume-overlay')).find((x) => x.type === 'range')?.focus({ preventScroll: true });
   }

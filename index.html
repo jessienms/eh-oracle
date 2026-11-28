@@ -363,6 +363,8 @@
     .volume-row { display: grid; grid-template-columns: 5.5em 1fr 2.6em; align-items: center; gap: 12px; font-size: 14px; }
     .volume-row input { width: 100%; accent-color: var(--brass); }
     .volume-row output { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink-dim); font-size: 13px; }
+    .volume-row input:disabled { opacity: .35; }
+    .volume-hint { margin: -6px 0 0; font-size: 12px; line-height: 1.45; color: var(--ink-dim); }
     .volume-row input:focus-visible { outline: 2px solid var(--brass); outline-offset: 4px; }
 
     /* 기록 / 확인 팝업 */
@@ -488,6 +490,7 @@
     <header><h2 id="volume-title" data-i18n="volume.title"></h2><button type="button" id="close-volume" class="btn btn-quiet" data-i18n="history.close"></button></header>
     <div class="volume-list">
       <label class="volume-row" id="volume-row-bgm"><span data-i18n="volume.bgm"></span><input type="range" id="volume-bgm" min="0" max="100" step="1"><output id="volume-bgm-value"></output></label>
+      <p class="volume-hint" id="volume-bgm-hint" data-i18n="volume.iosHint" hidden></p>
       <label class="volume-row" id="volume-row-sfx"><span data-i18n="volume.sfx"></span><input type="range" id="volume-sfx" min="0" max="100" step="1"><output id="volume-sfx-value"></output></label>
       <label class="volume-row" id="volume-row-voice"><span data-i18n="volume.voice"></span><input type="range" id="volume-voice" min="0" max="100" step="1"><output id="volume-voice-value"></output></label>
     </div>
