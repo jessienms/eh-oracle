@@ -190,6 +190,10 @@
       .save-dot, .long { display: none; }
       .short { display: inline; }
       .who h1 { font-size: 21px; }
+      /* 상단 막대 2줄: 1줄 = 음량·배경음악·기록·섞기·처음, 2줄 = 고대의 존재 이름·확장 (이름이 잘리지 않게 전체 폭) */
+      .topbar { row-gap: 6px; }
+      .topbar .who { order: 2; flex: 1 0 100%; }
+      #open-history { margin-left: auto; }
     }
 
     /* ---------- 팝업 (카드 앞면) ---------- */
