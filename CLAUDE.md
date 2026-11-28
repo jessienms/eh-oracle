@@ -65,7 +65,7 @@
 
 ## 웹앱 설치 (PWA)
 - `manifest.webmanifest` + `assets/icons/`(원본 `icon.svg`, PNG는 `pwsh tools/make-icons.ps1`로 생성 — Edge/Chrome headless) + `index.html` head의 apple/theme 메타. iOS Safari '홈 화면에 추가', macOS Safari 'Dock에 추가', Chrome/Edge '앱으로 설치'.
-- `sw.js`: 오프라인 저장. 설치 시 index.html과 그 `<script src>` 전부를 미리 저장, 앱 코드·데이터는 네트워크 우선, 그림·글꼴은 저장본 우선(본 것부터 쌓임), Range 요청(낭독)은 통과. 캐시 구조를 바꾸면 `VERSION`을 올린다.
+- `sw.js`: 오프라인 저장. 설치 시 index.html과 그 `<script src>` 전부를 미리 저장, 앱 코드·데이터는 네트워크 우선(끊김·오류 응답(404 등, 사이트가 내려가도)이면 저장본), 그림·글꼴은 저장본 우선(본 것부터 쌓임), Range 요청(낭독)은 통과. 캐시 구조를 바꾸면 `VERSION`을 올린다.
 - HTTPS 또는 localhost에서만 동작. Artifact 게시본은 claude.ai 안에서 열리므로 해당 없음(빌드가 head의 manifest·등록 스크립트를 넣지 않음). 웹앱 실행 시 상태 표시줄 아래로 그려져 `.screen`이 safe-area 위아래를 비움.
 
 ## 배포 (GitHub Pages)
