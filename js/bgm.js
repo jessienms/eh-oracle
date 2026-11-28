@@ -3,12 +3,14 @@
 // - 외부 스크립트(iframe_api) 없이 iframe postMessage로 조작 (enablejsapi=1): 재생·멈춤·곡 바꾸기·음량, 상태·오류 이벤트 수신
 // - 효과음·낭독은 Web Audio로 따로 나므로 함께 들린다. 배경음악은 음량을 낮게(VOLUME) 둔다
 // - 재생할 수 없는 곡(퍼가기 금지·삭제, 20초 넘게 시작 안 됨)은 건너뛰고, 연달아 MAX_SKIPS번 실패하면 멈춘다
+// - 플레이어가 12초 안에 한 번도 응답하지 않으면(iframe이 막힌 환경, 예: claude.ai Artifact) 멈추고 창을 닫는다 (status 'blocked')
 // - 저장: eh-oracle:bgm = { idx, side } (자동 재생은 하지 않음 — 브라우저가 사용자 동작 없이는 소리를 막는다)
 (function (root) {
   const ORIGIN = 'https://www.youtube-nocookie.com';
   const KEY = 'eh-oracle:bgm';
   const VOLUME = 35; // 0~100
   const MAX_SKIPS = 8;
+  const BLOCK_MS = 12000; // 플레이어가 이 안에 한 번도 응답하지 않으면 막힌 환경으로 본다
   const STALL_MS = 20000; // 이만큼 재생이 시작되지 않으면 다음 곡으로
   const tracks = root.EH_BGM?.tracks ?? [];
 
@@ -26,6 +28,8 @@
   let frame = null; // iframe
   let panel = null;
   let ready = false;
+  let watchdog = 0;
+  let everReady = false; // 이번 실행에서 플레이어가 한 번이라도 응답했는지 (아니면 iframe이 막힌 환경)
   let listenTimer = 0;
   const listeners = new Set();
   const emit = () => { for (const fn of listeners) fn(api.info()); };
@@ -91,6 +95,7 @@
     if (!msg || typeof msg !== 'object') return;
     if (!ready) {
       ready = true;
+      everReady = true;
       clearInterval(listenTimer);
       post('setVolume', [VOLUME]);
       if (state.playing) post('playVideo'); else post('pauseVideo');
@@ -125,9 +130,10 @@
     ensurePanel();
     panel.querySelector('.bgm-title').textContent = t[1];
     panel.querySelector('.bgm-title').title = t[1];
-    if (!frame.src) { frame.src = src(t[0]); return; } // 처음: iframe 만들기 (load → listening)
-    if (ready) post('loadVideoById', [t[0]]);
-    else frame.src = src(t[0]);
+    if (ready) { post('loadVideoById', [t[0]]); return; }
+    frame.src = src(t[0]); // 처음(또는 아직 응답 전): iframe 주소 지정 (load → listening)
+    // 처음부터 응답이 없으면 플레이어가 막힌 것 (예: claude.ai Artifact — 막힌 iframe은 load도 안 올 수 있다). 곡을 넘겨도 소용없다
+    if (!everReady && !watchdog) watchdog = setTimeout(() => { watchdog = 0; if (!everReady && frame) blocked(); }, BLOCK_MS);
   }
 
   function go(step) {
@@ -141,6 +147,17 @@
   function skip() {
     if (++state.skips > MAX_SKIPS) { state.playing = false; state.skips = 0; post('pauseVideo'); setStatus('failed'); return; }
     go(1);
+  }
+
+  // 유튜브 플레이어를 띄울 수 없는 환경: 멈추고 창을 닫는다 (다시 누르면 한 번 더 시도)
+  function blocked() {
+    state.playing = false;
+    state.skips = 0;
+    panel?.remove();
+    panel = null;
+    frame = null;
+    ready = false;
+    setStatus('blocked');
   }
 
   function play() {

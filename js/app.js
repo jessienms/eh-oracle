@@ -307,6 +307,7 @@
       b.title = `${label}${status}\n${s.index + 1}/${s.count} ${s.title}`;
       for (const id of ['bgm-prev', 'bgm-next']) $(id).title = t(id === 'bgm-prev' ? 'bgm.prev' : 'bgm.next');
       if (s.status === 'failed') showMessage(t('bgm.failed'));
+      if (s.status === 'blocked') showMessage(t('bgm.blocked'));
     }
   }
 
