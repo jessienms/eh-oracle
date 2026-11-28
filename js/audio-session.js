@@ -15,6 +15,7 @@
   const listeners = new Set(); // 무음 유지 재생이 실제로 시작되면 알림 (오디오 컨텍스트를 다시 깨우도록)
 
   root.EHAudioSession = {
+    isIOS: isIOS(), // iPhone·iPad (iPadOS는 Mac + 터치). 음량 설정 등에서 함께 쓴다
     // 사용자 탭 안에서 부른다 (낭독이나 효과음이 켜져 있을 때)
     // 두 방법을 함께 쓴다: claude.ai 페이지는 iframe 안이라 audioSession 설정이 무시될 수 있다
     ensurePlayback() {

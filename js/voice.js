@@ -7,13 +7,37 @@
 
   const KEY = 'eh-oracle:voice';
 
-  // 음량 0~100 (설정 화면 슬라이더), 기기에 따로 저장
+  // 음량 0~MAX (설정 화면 슬라이더, 100 = 원래 크기), 기기에 따로 저장.
+  // iPhone·iPad는 배경음악(유튜브)을 줄일 수 없으므로 대신 이쪽을 200%까지 키울 수 있게 하고 기본 150%
+  const IOS = !!root.EHAudioSession?.isIOS;
+  const MAX_VOLUME = IOS ? 200 : 100;
+  const DEFAULT_VOLUME = IOS ? 150 : 100;
   const VOL_KEY = 'eh-oracle:voice-volume';
   function readVolume(def) {
-    try { const v = Number(root.localStorage.getItem(VOL_KEY)); if (root.localStorage.getItem(VOL_KEY) !== null && v >= 0 && v <= 100) return v; } catch { /* ignore */ }
+    try { const v = Number(root.localStorage.getItem(VOL_KEY)); if (root.localStorage.getItem(VOL_KEY) !== null && v >= 0 && v <= MAX_VOLUME) return v; } catch { /* ignore */ }
     return def;
   }
-  let volume = readVolume(100);
+  let volume = readVolume(DEFAULT_VOLUME);
+
+  // 100%를 넘게 키울 때 소리가 찢어지지 않게 거치는 리미터 (컨텍스트마다 하나)
+  const limiters = new WeakMap();
+  function limiter(c) {
+    let l = limiters.get(c);
+    if (!l) {
+      l = c.createDynamicsCompressor();
+      l.threshold.value = -3; l.knee.value = 0; l.ratio.value = 20; l.attack.value = 0.002; l.release.value = 0.15;
+      l.connect(c.destination);
+      limiters.set(c, l);
+    }
+    return l;
+  }
+  // 낭독 음량 노드 → (100% 넘으면 리미터) → 출력
+  function route() {
+    if (!gain) return;
+    gain.gain.value = volume / 100;
+    gain.disconnect();
+    gain.connect(volume > 100 ? limiter(ctx) : ctx.destination);
+  }
   const OPTIONS = ['off', 'ko-M1'];
   const AC = root.AudioContext || root.webkitAudioContext;
   const manifest = root.EH_VOICE ?? null;
@@ -44,8 +68,7 @@
       ctx = new AC();
       root.EHAudioSession?.onPlaybackSession(() => { ctx.suspend().then(() => ctx.resume()).catch(() => {}); });
       gain = ctx.createGain();
-      gain.gain.value = volume / 100;
-      gain.connect(ctx.destination);
+      route();
     }
     return ctx;
   }
@@ -141,7 +164,7 @@
       if (my !== token) return resolve();
       const url = URL.createObjectURL(blob);
       const a = new Audio(url);
-      a.volume = volume / 100;
+      a.volume = Math.min(1, volume / 100);
       const done = () => { URL.revokeObjectURL(url); if (current === a) current = null; resolve(); };
       a.onended = done;
       a.onerror = () => { note('fallback', a.error); done(); };
@@ -182,11 +205,12 @@
     },
 
     get volume() { return volume; },
+    maxVolume: MAX_VOLUME,
     setVolume(v) {
-      volume = Math.max(0, Math.min(100, Math.round(v)));
+      volume = Math.max(0, Math.min(MAX_VOLUME, Math.round(v)));
       try { root.localStorage.setItem(VOL_KEY, String(volume)); } catch { /* ignore */ }
-      if (gain) gain.gain.value = volume / 100;
-      if (current && 'volume' in current) current.volume = volume / 100; // 대체 경로(<audio>)로 재생 중
+      route();
+      if (current && 'volume' in current) current.volume = Math.min(1, volume / 100); // 대체 경로(<audio>)로 재생 중
     },
 
     // 사용자 탭 처리 안에서 부른다: 브라우저가 탭 전에는 소리를 막으므로 여기서 오디오를 깨워 둔다

@@ -14,7 +14,7 @@
   const STALL_MS = 20000; // 이만큼 재생이 시작되지 않으면 다음 곡으로
   const tracks = root.EH_BGM?.tracks ?? [];
   // iPhone·iPad: 웹페이지가 소리 크기를 바꿀 수 없어 유튜브 setVolume이 무시된다 (기기 볼륨 버튼으로만). iPadOS는 Mac처럼 보이므로 터치로 구분
-  const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const IOS = root.EHAudioSession?.isIOS ?? (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
 
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
   const saved = load();

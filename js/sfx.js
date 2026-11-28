@@ -6,13 +6,30 @@
 
   const KEY = 'eh-oracle:sfx';
 
-  // 음량 0~100 (설정 화면 슬라이더), 기기에 따로 저장
+  // 음량 0~MAX (설정 화면 슬라이더, 100 = 원래 크기), 기기에 따로 저장.
+  // iPhone·iPad는 배경음악(유튜브)을 줄일 수 없으므로 대신 이쪽을 200%까지 키울 수 있게 하고 기본 150%
+  const IOS = !!root.EHAudioSession?.isIOS;
+  const MAX_VOLUME = IOS ? 200 : 100;
+  const DEFAULT_VOLUME = IOS ? 150 : 100;
   const VOL_KEY = 'eh-oracle:sfx-volume';
   function readVolume(def) {
-    try { const v = Number(root.localStorage.getItem(VOL_KEY)); if (root.localStorage.getItem(VOL_KEY) !== null && v >= 0 && v <= 100) return v; } catch { /* ignore */ }
+    try { const v = Number(root.localStorage.getItem(VOL_KEY)); if (root.localStorage.getItem(VOL_KEY) !== null && v >= 0 && v <= MAX_VOLUME) return v; } catch { /* ignore */ }
     return def;
   }
-  let volume = readVolume(100);
+  let volume = readVolume(DEFAULT_VOLUME);
+
+  // 100%를 넘게 키울 때 소리가 찢어지지 않게 거치는 리미터 (컨텍스트마다 하나)
+  const limiters = new WeakMap();
+  function limiter(c) {
+    let l = limiters.get(c);
+    if (!l) {
+      l = c.createDynamicsCompressor();
+      l.threshold.value = -3; l.knee.value = 0; l.ratio.value = 20; l.attack.value = 0.002; l.release.value = 0.15;
+      l.connect(c.destination);
+      limiters.set(c, l);
+    }
+    return l;
+  }
   const AC = root.AudioContext || root.webkitAudioContext;
 
   // ---- 합성 재료 ----
@@ -158,7 +175,7 @@
   function render(ctx, name, t = ctx.currentTime + 0.01, vol = 1) {
     const master = ctx.createGain();
     master.gain.value = 0.9 * (LEVEL[name] ?? 1) * vol;
-    master.connect(ctx.destination);
+    master.connect(vol > 1 ? limiter(ctx) : ctx.destination);
     const dry = ctx.createGain();
     dry.connect(master);
     const wet = ctx.createGain();
@@ -191,8 +208,9 @@
     get enabled() { return setting === 'on' && !!AC; },
     get setting() { return setting; },
     get volume() { return volume; },
+    maxVolume: MAX_VOLUME,
     setVolume(v) {
-      volume = Math.max(0, Math.min(100, Math.round(v)));
+      volume = Math.max(0, Math.min(MAX_VOLUME, Math.round(v)));
       try { root.localStorage.setItem(VOL_KEY, String(volume)); } catch { /* ignore */ }
     },
     set(next) {

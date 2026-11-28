@@ -306,6 +306,7 @@
     for (const [k, v] of Object.entries(VOLUME_TARGETS)) {
       $(`volume-row-${k}`).hidden = !v.ok();
       if (!v.ok()) continue;
+      $(`volume-${k}`).max = v.mod().maxVolume ?? 100; // iPhone·iPad: 효과음·낭독은 200까지
       $(`volume-${k}`).value = v.mod().volume;
       $(`volume-${k}-value`).textContent = v.mod().volume;
     }
