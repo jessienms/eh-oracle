@@ -1,5 +1,5 @@
 // 배경음악: melodice 재생목록(data/bgm-playlist.js, 유튜브 영상)을 유튜브 퍼가기 플레이어로 스트리밍한다.
-// - 음원 파일을 받지 않는다. 플레이어는 약관대로 화면에 보이게 둔다(구석의 200px 이상 창, 처음 재생하면 나타남)
+// - 음원 파일을 받지 않는다. 플레이어는 약관대로 화면에 보이게 둔다(200px 이상, 처음 재생하면 나타남): 넓은 화면은 구석에 떠 있고, 폰(폭 700px 이하)은 더미 격자 아래 자리
 // - 외부 스크립트(iframe_api) 없이 iframe postMessage로 조작 (enablejsapi=1): 재생·멈춤·곡 바꾸기·음량, 상태·오류 이벤트 수신
 // - 효과음·낭독은 Web Audio로 따로 나므로 함께 들린다. 배경음악은 음량을 낮게(VOLUME) 둔다
 // - 재생할 수 없는 곡(퍼가기 금지·삭제, 20초 넘게 시작 안 됨)은 건너뛰고, 연달아 MAX_SKIPS번 실패하면 멈춘다
@@ -72,7 +72,7 @@
     frame.referrerPolicy = 'strict-origin-when-cross-origin';
     frame.addEventListener('load', startListening);
     panel.append(head, frame);
-    document.body.append(panel);
+    (document.getElementById('bgm-dock') ?? document.body).append(panel); // 게임 화면 안 (폰에서는 더미 격자 아래 자리). 옮기면 iframe이 다시 로드되므로 처음부터 그 자리에
   }
 
   // 플레이어가 상태를 보내도록 등록 (응답이 올 때까지 몇 번 되풀이)
