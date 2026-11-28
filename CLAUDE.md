@@ -67,6 +67,7 @@
 - HTTPS 또는 localhost에서만 동작. Artifact 게시본은 claude.ai 안에서 열리므로 해당 없음(빌드가 head의 manifest·등록 스크립트를 넣지 않음). 웹앱 실행 시 상태 표시줄 아래로 그려져 `.screen`이 safe-area 위아래를 비움.
 
 ## 배포 (GitHub Pages)
+- 주소: https://jessienms.github.io/eh-oracle/ (공개 저장소, Source = GitHub Actions). 이 세션의 GitHub 연결로는 워크플로 수동 실행·재실행이 안 됨(403) → main 푸시로 시작하거나 Actions 화면에서 직접 실행
 - `.github/workflows/pages.yml`: main에 푸시하면(또는 수동 실행) 앱 파일만(`index.html`, `manifest.webmanifest`, `sw.js`, `js/`, `assets/`, `data/*.js`) 모아 Pages에 배포. 빌드 없음(낱장 그림·음성 그대로, 약 114MB). 문서·룰북 PDF·도구·테스트·번역 원본은 올리지 않음.
 - 처음 한 번 저장소 Settings → Pages → Source = "GitHub Actions". 비공개 저장소는 유료 플랜이 있어야 Pages를 쓸 수 있고, Pages 사이트 자체는 주소를 아는 누구나 열 수 있음.
 - 유튜브 배경음악은 Pages(일반 HTTPS 주소)에서 동작. 웹앱 설치(PWA)도 이 주소에서.
